@@ -1,0 +1,3762 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"/>
+<meta name="mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+<meta name="apple-mobile-web-app-title" content="Maxtec ORC"/>
+<meta name="theme-color" content="#1f2a7a"/>
+<meta name="description" content="Gerador de orçamentos da Maxtec Soluções em Engenharia"/>
+<meta name="application-name" content="Maxtec ORC"/>
+<link rel="manifest" href="manifest.json"/>
+<link rel="apple-touch-icon" href="icon-180.png"/>
+<link rel="apple-touch-icon" sizes="192x192" href="icon-192.png"/>
+<link rel="apple-touch-icon" sizes="512x512" href="icon-512.png"/>
+<title>Orçamento MAXTEC</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+
+<style>
+:root{
+  --blue:#1f2a7a;
+  --blue2:#2c3bb5;
+  --gray:#e9eef5;
+  --text:#111827;
+  --muted:#6b7280;
+  --border:#cfd6e2;
+  --font:"Segoe UI", Arial, Helvetica, sans-serif;
+
+  /* Compactação */
+  --pad-sheet:8mm;
+  --pad-print:5.5mm;
+  --section-mt:10px;
+  --section-py:7px;
+  --section-px:10px;
+}
+
+*{ box-sizing:border-box; }
+body{
+  margin:0;
+  padding:16px;
+  background:#f0f2f6;
+  font-family:var(--font);
+  color:var(--text);
+}
+img{ -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+
+/* ===== Toolbar discreta (recolhível) ===== */
+.actions{
+  position:fixed;
+  right:10px;
+  top:18px;
+  z-index:999;
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+
+  background:rgba(255,255,255,.55);
+  border:1px solid rgba(0,0,0,.08);
+  border-radius:14px;
+  padding:6px;
+  backdrop-filter: blur(8px);
+  box-shadow:0 10px 24px rgba(0,0,0,.12);
+}
+.actions.collapsed .action-item{ display:none; }
+.actions .toggle{
+  display:flex; align-items:center; justify-content:center;
+  width:38px; height:38px;
+  border-radius:12px;
+  border:1px solid rgba(0,0,0,.10);
+  background:#fff;
+  cursor:pointer;
+  font-weight:950;
+}
+.btn{
+  border:none;
+  padding:7px 9px;
+  border-radius:12px;
+  font-weight:900;
+  cursor:pointer;
+  background:var(--blue);
+  color:#fff;
+  font-size:11px;
+  line-height:1;
+  opacity:.9;
+  transition: opacity .15s, transform .1s, box-shadow .15s;
+}
+.btn:hover{ opacity:1; box-shadow:0 2px 8px rgba(0,0,0,.18); }
+.btn:active{ transform:scale(.96); opacity:.85; }
+.btn.gray{ background:#374151; }
+.btn.ok{ background:#166534; }
+.btn.danger{ background:#b91c1c; }
+.btn.outline{ background:#fff; color:#111; border:1px solid #d1d5db; }
+
+/* ===== Sheets ===== */
+.sheet{
+  width:210mm;
+  min-height:297mm;
+  margin:0 auto 12px;
+  background:#fff;
+  border:3px solid var(--blue);
+  padding:var(--pad-sheet);
+  position:relative;
+  box-shadow:0 10px 26px rgba(0,0,0,.10);
+  border-radius:16px;
+}
+.pageBreak{ page-break-after:always; }
+.sheet:last-child{ margin-bottom:0; }
+
+/* Watermark leve */
+.sheet::after{
+  content:"MAXTEC ENGENHARIA";
+  position:absolute;
+  top:46%;
+  left:50%;
+  transform:translate(-50%,-50%) rotate(-30deg);
+  font-size:54px;
+  color:rgba(31,42,122,.045);
+  font-weight:950;
+  letter-spacing:.06em;
+  pointer-events:none;
+  user-select:none;
+  white-space:nowrap;
+}
+
+/* Header */
+.topLine{
+  display:flex;
+  justify-content:space-between;
+  font-weight:950;
+  font-size:13px;
+  margin-bottom:6px;
+}
+.headerBox{
+  border:1px solid #111;
+  padding:8px;
+  display:grid;
+  grid-template-columns:84px 1fr 140px;
+  gap:10px;
+  align-items:start;
+  border-radius:14px;
+}
+.logoBox{
+  border:2px solid #111;
+  width:84px;
+  height:84px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  overflow:hidden;
+  background:#fff;
+  border-radius:14px;
+}
+.logoBox img{
+  width:100%;
+  height:100%;
+  object-fit:contain;
+  display:block;
+}
+.companyTitle{ font-weight:950; font-size:17px; line-height:1.1; margin:0; }
+.companySub{ font-size:11.5px; margin-top:2px; line-height:1.2; font-weight:700; }
+.companyFaded{
+  margin-top:5px;
+  color:#9ca3af;
+  font-size:10.5px;
+  font-weight:900;
+  text-transform:uppercase;
+  letter-spacing:.02em;
+}
+.docNote{
+  margin-top:5px;
+  font-size:10px;
+  color:#6b7280;
+  font-weight:850;
+  text-transform:uppercase;
+  letter-spacing:.04em;
+}
+.phoneRight{
+  text-align:right;
+  font-weight:950;
+  font-size:15px;
+  white-space:nowrap;
+  display:flex;
+  justify-content:flex-end;
+  align-items:flex-start;
+  line-height:1.1;
+}
+
+/* Blocos */
+.row2{ display:grid; grid-template-columns:1fr 170px; gap:10px; margin-top:8px; }
+.box{
+  border:1px solid #d1d5db;
+  background:#fff;
+  padding:8px;
+  border-radius:14px;
+}
+.boxTitle{
+  font-weight:950;
+  font-size:12.5px;
+  margin-bottom:6px;
+  text-transform:uppercase;
+  letter-spacing:.02em;
+}
+.label{
+  font-weight:900;
+  font-size:11.5px;
+  text-transform:uppercase;
+  letter-spacing:.02em;
+}
+.lineField{
+  display:block;
+  min-height:18px;
+  border-bottom:1px solid #111;
+  padding:2px 2px 2px;
+  margin:2px 0 4px;
+  outline:none;
+  transition: border-color .15s, background .15s;
+  border-radius:4px 4px 0 0;
+}
+.lineField:focus{
+  border-bottom:2px solid var(--blue2);
+  background:rgba(44,59,181,.04);
+}
+.twoColsSmall{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+
+.sectionTitle{
+  margin-top:var(--section-mt);
+  background:linear-gradient(90deg,var(--blue),var(--blue2));
+  color:#fff;
+  border:1px solid var(--blue);
+  padding:var(--section-py) var(--section-px);
+  font-weight:950;
+  letter-spacing:.02em;
+  text-transform:uppercase;
+  border-radius:14px;
+  font-size:12.5px;
+}
+
+/* Anexo */
+.anexoArea{
+  margin-top:6px;
+  border:1px solid var(--border);
+  background:var(--gray);
+  padding:10px;
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+  border-radius:14px;
+}
+.anexoCols{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.anexoCol{ display:flex; flex-direction:column; }
+.anexoCol .label{ margin-bottom:4px; }
+.anexoArea.no-img #anexoPreviewBox{ display:none; }
+
+.anexoPreview{
+  background:#dbeafe;
+  border-radius:14px;
+  overflow:hidden;
+  position:relative;
+  border:1px solid #b6c7e6;
+  min-height:180px; /* mais compacto */
+  padding:8px;
+  display:grid;
+  grid-template-columns:repeat(2, 1fr);
+  gap:8px;
+  align-content:start;
+}
+.anexoThumb{
+  position:relative;
+  border-radius:12px;
+  overflow:hidden;
+  background:#fff;
+  border:1px solid rgba(17,24,39,.12);
+}
+.anexoThumb img{
+  width:100%;
+  height:130px; /* menor para reduzir branco */
+  object-fit:contain;
+  display:block;
+  background:#fff;
+}
+.removeThumb{
+  position:absolute; top:6px; right:6px; width:26px; height:26px;
+  border:none; border-radius:10px; cursor:pointer; font-weight:950;
+  background:rgba(185, 28, 28, .92); color:#fff;
+  display:flex; align-items:center; justify-content:center;
+}
+.anexoPlaceholder{
+  width:160px; height:160px; border-radius:18px;
+  background:linear-gradient(#c7e1ff,#e8f3ff);
+  display:flex; align-items:center; justify-content:center;
+  font-weight:900; color:#1f3a8a; opacity:.35; user-select:none;
+  text-transform:uppercase; letter-spacing:.04em;
+  grid-column:1 / -1; justify-self:center; align-self:center;
+}
+
+/* Escopo */
+.tableHead{
+  margin-top:10px;
+  background:var(--gray);
+  border:1px solid var(--border);
+  padding:8px 10px;
+  font-weight:950;
+  letter-spacing:.02em;
+  text-transform:uppercase;
+  border-radius:14px;
+  font-size:12.5px;
+}
+.serviceRows{
+  border:1px solid var(--border);
+  background:#fff;
+  border-radius:14px;
+  overflow:hidden;
+}
+.svcNo{
+  font-weight:950;
+  color:#111827;
+  width:30px;
+  text-align:right;
+  flex:0 0 30px;
+}
+.serviceRow{
+  border-top:1px solid var(--border);
+  min-height:28px;
+  padding:5px 10px; /* mais compacto */
+  display:flex;
+  align-items:flex-start;
+  gap:8px;
+}
+.serviceRow .lineField{
+  margin:0;
+  width:100%;
+  min-height:18px;
+}
+
+/* Página 2 */
+.materiaisBlock{
+  border:1px solid var(--border);
+  background:var(--gray);
+  padding:10px;
+  min-height:140px;
+  margin-top:8px;
+  border-radius:14px;
+}
+.materiaisBlock .lineField{ background:rgba(255,255,255,.7); }
+.obsBlock{
+  border:1px solid var(--border);
+  background:var(--gray);
+  padding:10px;
+  margin-top:8px;
+  border-radius:14px;
+}
+.obsBlock .lineField{ background:rgba(255,255,255,.7); }
+.obsBlock.obs-hidden{ display:none; }
+
+.respBox{
+  border:1px solid #bfc7d3;
+  background:#fff;
+  padding:10px;
+  min-height:140px;
+  border-radius:14px;
+}
+.respGrid{ display:grid; grid-template-columns:1fr 1fr; gap:10px; text-align:center; }
+.respCol{ display:flex; flex-direction:column; }
+.respColTitle{ font-weight:950; text-transform:uppercase; margin-bottom:6px; font-size:12px; }
+.respCol .lineField{ text-align:left; }
+
+/* Total + pagamento */
+.totalBox{
+  margin-top:8px;
+  border:1px solid var(--border);
+  background:#fff;
+  padding:10px;
+  border-radius:14px;
+}
+.totalTitle{
+  background:var(--gray);
+  border:1px solid var(--border);
+  padding:8px 10px;
+  font-weight:950;
+  letter-spacing:.02em;
+  text-transform:uppercase;
+  margin-top:8px;
+  border-radius:14px;
+}
+.totalValue{
+  font-size:24px;
+  font-weight:950;
+  text-align:right;
+  border-bottom:2px solid #111;
+  padding:6px 0 4px;
+  outline:none;
+  transition: border-color .15s, background .15s;
+  border-radius:4px 4px 0 0;
+}
+.totalValue:focus{
+  border-bottom:2px solid var(--blue2);
+  background:rgba(44,59,181,.04);
+}
+.extenso{
+  margin-top:4px;
+  color:#374151;
+  font-weight:800;
+  outline:none;
+  border-bottom:1px solid #111;
+  padding:3px 2px;
+  min-height:18px;
+  font-size:12px;
+}
+.payBox{
+  margin-top:8px;
+  border:1px solid var(--border);
+  background:#fff;
+  padding:10px;
+  border-radius:14px;
+}
+.payLine{
+  font-weight:900;
+  margin-top:6px;
+  outline:none;
+  border-bottom:1px solid #111;
+  padding:3px 2px;
+  min-height:18px;
+  font-size:12px;
+}
+#paymentValores{
+  margin-top:6px;
+  font-size:11.5px;
+  font-weight:800;
+  color:#374151;
+  border-top:1px solid var(--border);
+  padding-top:6px;
+  line-height:1.25;
+}
+#paymentValores strong{ display:inline-block; min-width:140px; }
+
+/* ===== validação CNPJ ===== */
+.cnpj-ok{ border-bottom-color:#166534 !important; }
+.cnpj-err{ border-bottom-color:#b91c1c !important; background:rgba(185,28,28,.05) !important; }
+
+/* ===== status badge ===== */
+.status-elaboracao{ background:#eff6ff!important;color:#1d4ed8!important;border-color:#1d4ed8!important; }
+.status-enviado    { background:#fefce8!important;color:#854d0e!important;border-color:#ca8a04!important; }
+.status-aprovado   { background:#dcfce7!important;color:#166534!important;border-color:#166534!important; }
+.status-revisao    { background:#fff7ed!important;color:#9a3412!important;border-color:#ea580c!important; }
+.status-cancelado  { background:#fef2f2!important;color:#991b1b!important;border-color:#dc2626!important; }
+
+/* ===== histórico de versões (painel) ===== */
+#historyPanel{
+  position:fixed;top:72px;right:64px;width:340px;
+  background:#fff;border:1px solid #d1d5db;border-radius:14px;
+  box-shadow:0 10px 26px rgba(0,0,0,.12);padding:14px;
+  display:none;z-index:1001;max-height:60vh;overflow-y:auto;
+}
+#historyPanel .hTitle{font-weight:950;margin-bottom:10px;font-size:14px}
+.hItem{
+  border:1px solid #e5e7eb;border-radius:10px;padding:8px 10px;margin-bottom:6px;
+  display:flex;justify-content:space-between;align-items:center;gap:8px;
+}
+.hItem .hLabel{font-size:12px;font-weight:800;color:#374151;flex:1}
+.hItem .hTime{font-size:11px;color:#9ca3af;font-weight:700;white-space:nowrap}
+
+/* ===== finder de campos (Ctrl+F) ===== */
+#fieldFinder{
+  position:fixed;bottom:30px;left:50%;transform:translateX(-50%);
+  background:#fff;border:1px solid #d1d5db;border-radius:14px;
+  box-shadow:0 8px 24px rgba(0,0,0,.14);padding:10px 14px;
+  display:none;z-index:1002;gap:8px;align-items:center;
+}
+#fieldFinder input{
+  border:1px solid #d1d5db;border-radius:10px;padding:6px 10px;
+  font-size:13px;font-weight:700;outline:none;width:220px;
+}
+.field-highlight{ background:rgba(234,179,8,.3)!important; outline:2px solid #ca8a04!important; }
+
+/* ===== modo leitura ===== */
+body.readonly-mode .sheet{
+  border-color: #9ca3af !important;
+}
+body.readonly-mode [contenteditable="false"].lineField,
+body.readonly-mode [contenteditable="false"].totalValue,
+body.readonly-mode [contenteditable="false"].extenso,
+body.readonly-mode [contenteditable="false"].payLine {
+  color: var(--text);
+  background: transparent;
+  cursor: default;
+}
+body.readonly-mode .actions #btnRO{
+  background: #1f2a7a;
+  color: #fff;
+  border-color: #1f2a7a;
+}
+
+/* ===== toast notification ===== */
+#toast{
+  position:fixed;
+  bottom:24px;
+  left:50%;
+  transform:translateX(-50%) translateY(20px);
+  background:#111827;
+  color:#fff;
+  padding:10px 20px;
+  border-radius:99px;
+  font-size:13px;
+  font-weight:800;
+  opacity:0;
+  pointer-events:none;
+  transition: opacity .25s, transform .25s;
+  z-index:9999;
+  white-space:nowrap;
+}
+#toast.show{
+  opacity:1;
+  transform:translateX(-50%) translateY(0);
+}
+
+/* ===== progresso de preenchimento ===== */
+#progressBar{
+  position:fixed;
+  top:0; left:0;
+  height:3px;
+  background: linear-gradient(90deg, var(--blue), var(--blue2));
+  transition: width .4s ease;
+  z-index:9998;
+  border-radius:0 3px 3px 0;
+}
+
+/* ===== highlight campos vazios ===== */
+.highlight-empty .lineField:empty,
+.highlight-empty [contenteditable="true"]:empty:not(.lineField) {
+  background: rgba(185,28,28,.07);
+  border-bottom-color: #b91c1c;
+}
+
+.pageNo{ position:absolute; bottom:6mm; right:10mm; color:#9ca3af; font-size:12px; }
+.confidential{
+  position:absolute; bottom:6mm; left:10mm; color:#9ca3af; font-size:10px;
+  text-transform:uppercase; letter-spacing:.04em; font-weight:850;
+}
+
+/* ===== ocultar vazios na impressão ===== */
+@media print {
+  body.print-hide-empty .lineField:empty,
+  body.print-hide-empty [contenteditable]:empty:not(.totalValue):not(.extenso) {
+    display: none !important;
+  }
+  body.print-hide-empty .serviceRow:has(.lineField:empty) {
+    display: none !important;
+  }
+  /* Esconde sectionTitle se o bloco seguinte estiver completamente vazio */
+  body.print-hide-empty .sectionTitle.section-empty-print {
+    display: none !important;
+  }
+  body.print-hide-empty .box.section-empty-print,
+  body.print-hide-empty .materiaisBlock.section-empty-print,
+  body.print-hide-empty .obsBlock.section-empty-print,
+  body.print-hide-empty .respBox.section-empty-print,
+  body.print-hide-empty .totalBox.section-empty-print,
+  body.print-hide-empty .payBox.section-empty-print,
+  body.print-hide-empty .anexoArea.section-empty-print {
+    display: none !important;
+  }
+}
+
+/* ===== painel limpar vazios ===== */
+#cleanPanel {
+  position:fixed;top:72px;right:64px;width:340px;
+  background:#fff;border:1px solid #d1d5db;border-radius:14px;
+  box-shadow:0 10px 26px rgba(0,0,0,.12);padding:14px;
+  display:none;z-index:1001;
+}
+#cleanPanel .cpTitle { font-weight:950;margin-bottom:10px;font-size:14px; }
+#cleanPanel .cpRow {
+  display:flex;justify-content:space-between;align-items:center;
+  padding:7px 10px;border:1px solid #e5e7eb;border-radius:10px;margin-bottom:6px;
+  font-size:12px;font-weight:800;color:#374151;
+}
+#cleanPanel .cpRow .cpCount { font-size:11px;font-weight:700;color:#9ca3af; }
+#cleanPanel .cpRow .cpCount.has-empty { color:#b91c1c;font-weight:900; }
+#cleanPanel .cpDesc { font-size:11px;color:#6b7280;font-weight:700;margin-bottom:10px;line-height:1.4; }
+.btn.highlight { background:#1d4ed8; }
+.btn.highlight.active { background:#166534; }
+
+/* Assinatura */
+.assinComercial{
+  margin-top:10px;
+  border:1px solid var(--border);
+  background:#f8f9fc;
+  padding:12px 14px;
+  display:flex;
+  align-items:center;
+  gap:14px;
+  border-radius:14px;
+}
+.assinComercialFoto{
+  width:82px; height:82px; border-radius:50%;
+  background:#dbeafe; border:2px solid #1f2a7a;
+  overflow:hidden; flex-shrink:0;
+  display:flex; align-items:center; justify-content:center;
+  font-size:10px; color:#1f2a7a; font-weight:900; text-transform:uppercase;
+}
+.assinComercialFoto img{ width:100%; height:100%; object-fit:cover; display:none; }
+.assinComercialInfo{ flex:1; }
+.assinComercialNome{ font-size:14px; font-weight:950; color:#1f2a7a; text-transform:uppercase; letter-spacing:.04em; }
+.assinComercialCargo{ font-size:10.5px; font-weight:800; color:#6b7280; text-transform:uppercase; letter-spacing:.04em; margin-top:2px; }
+.assinComercialContatos{ margin-top:6px; display:flex; flex-direction:column; gap:3px; }
+.assinComercialContato{ display:flex; align-items:center; gap:6px; font-size:11.5px; font-weight:700; color:#374151; }
+.assinComercialEmpresa{
+  margin-top:8px; font-size:9.5px; font-weight:900; color:#fff;
+  background:#1f2a7a; padding:4px 10px; text-transform:uppercase; letter-spacing:.04em;
+  display:inline-block; border-radius:999px;
+}
+.assinComercialFotoLabel{ font-size:10px; color:#9ca3af; cursor:pointer; text-decoration:underline; }
+
+/* ===== DASHBOARD ===== */
+#dashboardPanel{
+  position:fixed;top:0;left:0;right:0;bottom:0;
+  background:rgba(15,23,60,.72);backdrop-filter:blur(6px);
+  display:none;align-items:center;justify-content:center;
+  z-index:3000;padding:16px;
+}
+#dashboardPanel.open{ display:flex; }
+.dash-wrap{
+  background:#fff;border-radius:20px;
+  width:min(860px,100%);max-height:90vh;
+  overflow-y:auto;box-shadow:0 24px 60px rgba(0,0,0,.3);
+  display:flex;flex-direction:column;
+}
+.dash-header{
+  background:linear-gradient(90deg,#1f2a7a,#2c3bb5);
+  padding:18px 22px;display:flex;align-items:center;
+  justify-content:space-between;border-radius:20px 20px 0 0;flex-shrink:0;
+}
+.dash-header h2{ color:#fff;font-size:16px;font-weight:950;margin:0;letter-spacing:.04em; }
+.dash-close{ background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.3);border-radius:10px;color:#fff;width:32px;height:32px;cursor:pointer;font-size:15px;font-weight:950; }
+.dash-body{ padding:20px;flex:1; }
+.dash-cards{ display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px; }
+.dash-card{
+  border-radius:14px;padding:14px 16px;
+  border:1px solid #e5e7eb;background:#f9fafb;
+}
+.dash-card .dc-val{ font-size:26px;font-weight:950;color:#111827;line-height:1; }
+.dash-card .dc-lbl{ font-size:11px;font-weight:800;color:#6b7280;text-transform:uppercase;letter-spacing:.04em;margin-top:4px; }
+.dash-card .dc-sub{ font-size:11px;font-weight:700;color:#9ca3af;margin-top:3px; }
+.dash-card.blue{ background:#eff6ff;border-color:#bfdbfe; }
+.dash-card.green{ background:#f0fdf4;border-color:#bbf7d0; }
+.dash-card.yellow{ background:#fefce8;border-color:#fde68a; }
+.dash-card.red{ background:#fef2f2;border-color:#fecaca; }
+.dash-section-title{ font-weight:950;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:#374151;margin:16px 0 8px; }
+.dash-pipeline{ display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px; }
+.dash-pipe-col{ flex:1;min-width:120px;border:1px solid #e5e7eb;border-radius:12px;padding:10px;background:#fafafa; }
+.dash-pipe-col h4{ font-size:11px;font-weight:900;text-transform:uppercase;letter-spacing:.04em;margin:0 0 6px;padding-bottom:6px;border-bottom:2px solid currentColor; }
+.dash-pipe-col .dp-count{ font-size:22px;font-weight:950;margin-bottom:2px; }
+.dash-pipe-col .dp-val{ font-size:11px;font-weight:800;color:#6b7280; }
+.pipe-elab{ color:#1d4ed8; }
+.pipe-env{ color:#854d0e; }
+.pipe-aprov{ color:#166534; }
+.pipe-rev{ color:#9a3412; }
+.pipe-canc{ color:#991b1b; }
+.dash-table{ width:100%;border-collapse:collapse;font-size:12px; }
+.dash-table th{ background:#f3f4f6;font-weight:900;text-transform:uppercase;letter-spacing:.03em;font-size:11px;padding:8px 10px;border:1px solid #e5e7eb;text-align:left; }
+.dash-table td{ padding:8px 10px;border:1px solid #e5e7eb;font-weight:700;vertical-align:middle; }
+.dash-table tr:hover td{ background:#f9fafb; }
+.dash-badge{ display:inline-block;padding:3px 8px;border-radius:99px;font-size:10px;font-weight:900;letter-spacing:.03em; }
+
+/* ===== TEMPLATES ===== */
+#templatesPanel{
+  position:fixed;top:0;left:0;right:0;bottom:0;
+  background:rgba(15,23,60,.72);backdrop-filter:blur(6px);
+  display:none;align-items:center;justify-content:center;
+  z-index:3000;padding:16px;
+}
+#templatesPanel.open{ display:flex; }
+.tpl-wrap{
+  background:#fff;border-radius:20px;width:min(700px,100%);
+  max-height:88vh;overflow-y:auto;box-shadow:0 24px 60px rgba(0,0,0,.3);
+}
+.tpl-header{
+  background:linear-gradient(90deg,#7c3aed,#6d28d9);
+  padding:16px 20px;display:flex;align-items:center;
+  justify-content:space-between;border-radius:20px 20px 0 0;position:sticky;top:0;
+}
+.tpl-header h2{ color:#fff;font-size:15px;font-weight:950;margin:0; }
+.tpl-body{ padding:18px; }
+.tpl-grid{ display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px; }
+.tpl-card{
+  border:2px solid #e5e7eb;border-radius:14px;padding:14px;
+  cursor:pointer;transition:border-color .15s,background .15s;
+}
+.tpl-card:hover{ border-color:#7c3aed;background:#faf5ff; }
+.tpl-card h4{ font-size:13px;font-weight:950;margin:0 0 4px;color:#111; }
+.tpl-card p{ font-size:11px;color:#6b7280;font-weight:700;margin:0;line-height:1.4; }
+.tpl-card .tpl-icon{ font-size:22px;margin-bottom:8px; }
+.tpl-save-section{ border-top:1px solid #e5e7eb;padding-top:14px;margin-top:6px; }
+.tpl-save-section label{ font-weight:900;font-size:11px;text-transform:uppercase;letter-spacing:.04em;display:block;margin-bottom:4px; }
+.tpl-save-row{ display:flex;gap:8px; }
+.tpl-save-row input{ flex:1;padding:9px 12px;border:1px solid #d1d5db;border-radius:10px;font-weight:800;font-size:13px;outline:none; }
+
+/* ===== MARGEM OCULTA ===== */
+#margemPanel{
+  position:fixed;top:72px;right:64px;width:360px;
+  background:#1f2a7a;border-radius:16px;
+  box-shadow:0 16px 40px rgba(0,0,0,.3);padding:0;
+  display:none;z-index:1002;overflow:hidden;
+}
+.marg-header{ padding:14px 16px;display:flex;align-items:center;justify-content:space-between; }
+.marg-header h3{ color:#fff;font-size:14px;font-weight:950;margin:0; }
+.marg-body{ background:#fff;padding:16px; }
+.marg-row{ display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid #f3f4f6; }
+.marg-row:last-child{ border-bottom:none; }
+.marg-label{ font-size:12px;font-weight:800;color:#374151; }
+.marg-val{ font-size:14px;font-weight:950; }
+.marg-input-row{ display:flex;align-items:center;gap:8px;margin-bottom:10px; }
+.marg-input-row label{ font-size:11px;font-weight:900;text-transform:uppercase;letter-spacing:.04em;color:#374151;white-space:nowrap; }
+.marg-input-row input{ flex:1;padding:8px 10px;border:1px solid #d1d5db;border-radius:10px;font-weight:900;font-size:13px;outline:none; }
+.marg-bar-wrap{ height:10px;background:#e5e7eb;border-radius:99px;overflow:hidden;margin-top:6px; }
+.marg-bar{ height:100%;border-radius:99px;transition:width .4s,background .4s; }
+
+/* ===== ASSINATURA DIGITAL ===== */
+#assinaturaModal{
+  position:fixed;inset:0;background:rgba(0,0,0,.55);
+  display:none;align-items:center;justify-content:center;z-index:4000;
+}
+#assinaturaModal.open{ display:flex; }
+.assin-wrap{
+  background:#fff;border-radius:18px;padding:0;
+  width:min(560px,96%);box-shadow:0 20px 50px rgba(0,0,0,.3);overflow:hidden;
+}
+.assin-header{ background:linear-gradient(90deg,#1f2a7a,#2c3bb5);padding:14px 18px;display:flex;align-items:center;justify-content:space-between; }
+.assin-header h3{ color:#fff;font-size:14px;font-weight:950;margin:0; }
+.assin-body{ padding:18px; }
+#assinaturaCanvas{
+  width:100%;height:200px;border:2px solid #d1d5db;border-radius:12px;
+  cursor:crosshair;touch-action:none;background:#fff;display:block;
+}
+#assinaturaCanvas.signed{ border-color:#166534; }
+.assin-actions{ display:flex;gap:8px;margin-top:12px; }
+.assin-preview-wrap{ margin-top:10px;display:none; }
+.assin-preview-wrap img{ max-height:60px;border:1px solid #e5e7eb;border-radius:8px; }
+
+/* ===== WA PANEL ===== */
+#waPanel{
+  position:fixed;top:72px;right:64px;width:360px;
+  background:#fff;border:1px solid #d1d5db;border-radius:16px;
+  box-shadow:0 16px 40px rgba(0,0,0,.18);padding:0;
+  display:none;z-index:1002;overflow:hidden;
+}
+.wa-header{ background:#25d366;padding:14px 16px;display:flex;align-items:center;justify-content:space-between; }
+.wa-header h3{ color:#fff;font-size:14px;font-weight:950;margin:0; }
+.wa-body{ padding:16px; }
+.wa-preview{ background:#f0fdf4;border:1px solid #bbf7d0;border-radius:12px;padding:12px;margin-bottom:12px;font-size:12px;font-weight:700;color:#166534;white-space:pre-wrap;line-height:1.5; }
+.wa-row{ margin-bottom:10px; }
+.wa-row label{ font-size:11px;font-weight:900;text-transform:uppercase;letter-spacing:.04em;display:block;margin-bottom:4px;color:#374151; }
+.wa-row input{ width:100%;padding:9px 12px;border:1px solid #d1d5db;border-radius:10px;font-weight:800;font-size:13px;outline:none;box-sizing:border-box; }
+
+/* =====================================================
+   MOBILE & TOUCH OPTIMIZATION — Android + iOS
+   ===================================================== */
+
+/* Prevent tap highlight flicker on iOS/Android */
+*{ -webkit-tap-highlight-color: transparent; }
+
+/* Smooth scroll everywhere */
+html{ scroll-behavior:smooth; -webkit-overflow-scrolling:touch; }
+
+/* Safe area insets for iPhone notch / home bar */
+body{
+  padding-bottom: max(16px, env(safe-area-inset-bottom));
+  padding-left:   max(8px,  env(safe-area-inset-left));
+  padding-right:  max(8px,  env(safe-area-inset-right));
+}
+
+/* Bigger tap targets on mobile */
+@media (max-width: 768px){
+
+  body{ padding:8px 6px; background:#e8ecf3; }
+
+  /* ---- Sheet: full width, no fixed mm width on mobile ---- */
+  .sheet{
+    width:100% !important;
+    min-height:unset !important;
+    padding:12px 10px !important;
+    border-radius:12px !important;
+    margin-bottom:10px !important;
+    border-width:2px !important;
+    overflow-x:hidden;
+  }
+
+  /* ---- Toolbar: bottom bar on mobile ---- */
+  .actions{
+    position:fixed !important;
+    bottom: max(12px, env(safe-area-inset-bottom)) !important;
+    right:unset !important;
+    top:unset !important;
+    left:50% !important;
+    transform:translateX(-50%) !important;
+    flex-direction:row !important;
+    flex-wrap:wrap !important;
+    justify-content:center !important;
+    width:calc(100vw - 20px) !important;
+    max-width:520px !important;
+    max-height:55vh !important;
+    overflow-y:auto !important;
+    gap:5px !important;
+    padding:8px !important;
+    border-radius:20px !important;
+    box-shadow:0 -4px 24px rgba(0,0,0,.18) !important;
+    z-index:999 !important;
+  }
+  .actions .toggle{
+    width:44px !important; height:44px !important;
+    font-size:20px !important;
+    order:-1;
+  }
+  .actions.collapsed{ flex-wrap:nowrap !important; width:auto !important; }
+  .actions.collapsed .action-item{ display:none !important; }
+
+  .btn, .action-item.btn{
+    padding:10px 12px !important;
+    font-size:12px !important;
+    min-height:40px !important;
+    border-radius:12px !important;
+  }
+
+  /* ---- Header ---- */
+  .headerBox{
+    grid-template-columns:60px 1fr !important;
+    grid-template-rows:auto auto !important;
+  }
+  .phoneRight{
+    grid-column:1 / -1 !important;
+    text-align:left !important;
+    font-size:12px !important;
+    margin-top:4px !important;
+  }
+  .logoBox{ width:60px !important; height:60px !important; }
+  .companyTitle{ font-size:13px !important; }
+  .companySub{ font-size:10px !important; }
+
+  /* ---- Row2 two columns -> single column ---- */
+  .row2{ grid-template-columns:1fr !important; }
+
+  /* ---- Panels: full screen on mobile ---- */
+  #pastaPanel,
+  #margemPanel,
+  #waPanel,
+  #repPanel,
+  #clientPanel,
+  #historyPanel,
+  #cleanPanel{
+    position:fixed !important;
+    top:0 !important; left:0 !important; right:0 !important; bottom:0 !important;
+    width:100% !important; height:100% !important;
+    border-radius:0 !important;
+    max-height:100dvh !important;
+    overflow-y:auto !important;
+  }
+  #pastaPanel{
+    border-radius:0 !important;
+  }
+
+  /* ---- Modals ---- */
+  #modalNomeOrc > div,
+  #assinaturaModal > .assin-wrap{
+    width:calc(100vw - 24px) !important;
+    border-radius:16px !important;
+    margin:12px !important;
+  }
+  #assinaturaCanvas{ height:160px !important; }
+
+  /* ---- Dashboard ---- */
+  .dash-wrap{
+    width:100% !important;
+    max-height:100dvh !important;
+    border-radius:0 !important;
+  }
+  .dash-cards{ grid-template-columns:1fr 1fr !important; }
+  .dash-pipeline{ flex-direction:column !important; }
+  .dash-pipe-col{ min-width:unset !important; }
+  .dash-table{ font-size:11px !important; }
+  .dash-table th, .dash-table td{ padding:6px 7px !important; }
+
+  /* ---- Templates ---- */
+  .tpl-wrap{
+    width:100% !important;
+    max-height:100dvh !important;
+    border-radius:0 !important;
+  }
+  .tpl-grid{ grid-template-columns:1fr !important; }
+
+  /* ---- Table headers / row sizes ---- */
+  .tableHead{ font-size:11px !important; padding:6px 8px !important; }
+  .serviceRow{ font-size:12px !important; }
+  .lineField{ font-size:12px !important; min-height:28px !important; }
+
+  /* ---- Payment / totals ---- */
+  .payGrid{ grid-template-columns:1fr !important; }
+  .totalBox{ font-size:13px !important; }
+
+  /* ---- Responsabilidades ---- */
+  .respGrid{ grid-template-columns:1fr !important; }
+
+  /* ---- Signature block ---- */
+  .assinComercial{
+    flex-direction:column !important;
+    align-items:flex-start !important;
+    gap:8px !important;
+  }
+  .assinComercialFoto{ width:60px !important; height:60px !important; }
+
+  /* Prevent zoom on input focus (iOS) */
+  input, select, textarea, [contenteditable]{
+    font-size:16px !important;
+  }
+
+  /* Bottom padding so sheet content not hidden behind bottom toolbar */
+  .sheet:last-of-type{ margin-bottom:80px !important; }
+
+  /* Field finder */
+  #fieldFinder{
+    bottom: max(80px, calc(env(safe-area-inset-bottom) + 70px)) !important;
+    top:unset !important;
+    left:10px !important; right:10px !important;
+    width:auto !important;
+  }
+}
+
+/* Landscape phones */
+@media (max-width: 768px) and (orientation: landscape){
+  .actions{
+    bottom: max(8px, env(safe-area-inset-bottom)) !important;
+    max-height:44vh !important;
+  }
+  #assinaturaCanvas{ height:120px !important; }
+}
+
+/* Tablets (769–1024) */
+@media (min-width:769px) and (max-width:1024px){
+  .sheet{
+    width:calc(100vw - 80px) !important;
+    min-height:unset !important;
+  }
+  .dash-cards{ grid-template-columns:repeat(2,1fr) !important; }
+  .tpl-grid{ grid-template-columns:1fr 1fr !important; }
+  #pastaPanel, #margemPanel, #waPanel{
+    width:380px !important;
+  }
+}
+
+/* Touch: increase all click targets */
+@media (pointer:coarse){
+  .btn{ min-height:44px !important; min-width:44px !important; }
+  select, input[type="number"], input[type="text"], input[type="tel"]{
+    min-height:44px !important;
+  }
+  .orcItem button{ min-height:36px !important; min-width:36px !important; }
+}
+
+/* ===== Client logo box hover ===== */
+#clientLogoBox:hover{ border-color:#1f2a7a !important; background:#eff6ff !important; }
+
+/* Hide client logo placeholder on print if no logo */
+@media print {
+  #clientLogoBox{ border:none !important; }
+  #clientLogoRemoveWrap{ display:none !important; }
+}
+
+/* =====================================================
+   PWA — Splash, Install Banner, Offline Badge
+   ===================================================== */
+
+/* Splash screen */
+#pwaSplash{
+  position:fixed;inset:0;z-index:9999;
+  background:linear-gradient(160deg,#1f2a7a 0%,#0f1547 100%);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:16px;transition:opacity .5s ease;
+}
+#pwaSplash.hide{ opacity:0;pointer-events:none; }
+#pwaSplash .sp-logo{
+  width:96px;height:96px;border-radius:22px;
+  background:rgba(255,255,255,.12);
+  display:flex;align-items:center;justify-content:center;
+  box-shadow:0 8px 32px rgba(0,0,0,.3);
+}
+#pwaSplash .sp-title{ color:#fff;font-size:22px;font-weight:950;letter-spacing:.04em; }
+#pwaSplash .sp-sub{ color:rgba(255,255,255,.6);font-size:13px;font-weight:700; }
+#pwaSplash .sp-loader{
+  width:48px;height:3px;background:rgba(255,255,255,.15);border-radius:99px;overflow:hidden;margin-top:8px;
+}
+#pwaSplash .sp-loader-bar{
+  height:100%;background:linear-gradient(90deg,#4f7df9,#7c3aed);
+  border-radius:99px;animation:splashLoad 1.4s ease-in-out forwards;
+}
+@keyframes splashLoad{ from{width:0%} to{width:100%} }
+
+/* Install banner */
+#pwaInstallBanner{
+  position:fixed;bottom:max(76px, calc(env(safe-area-inset-bottom) + 76px));
+  left:50%;transform:translateX(-50%);
+  background:#1f2a7a;color:#fff;
+  border-radius:16px;padding:12px 16px;
+  display:none;align-items:center;gap:12px;
+  box-shadow:0 8px 28px rgba(0,0,0,.3);
+  z-index:998;width:calc(100vw - 32px);max-width:420px;
+  animation:slideUp .35s ease;
+}
+#pwaInstallBanner.show{ display:flex; }
+@keyframes slideUp{ from{transform:translateX(-50%) translateY(20px);opacity:0} to{transform:translateX(-50%) translateY(0);opacity:1} }
+#pwaInstallBanner .ib-icon{ font-size:26px;flex-shrink:0; }
+#pwaInstallBanner .ib-text{ flex:1; }
+#pwaInstallBanner .ib-title{ font-weight:950;font-size:13px; }
+#pwaInstallBanner .ib-sub{ font-size:11px;color:rgba(255,255,255,.7);font-weight:700;margin-top:2px; }
+#pwaInstallBanner .ib-btn{
+  background:#fff;color:#1f2a7a;border:none;border-radius:10px;
+  padding:8px 14px;font-weight:900;font-size:12px;cursor:pointer;flex-shrink:0;
+}
+#pwaInstallBanner .ib-close{
+  background:rgba(255,255,255,.15);border:none;border-radius:8px;color:#fff;
+  width:28px;height:28px;cursor:pointer;font-size:14px;font-weight:950;flex-shrink:0;
+}
+
+/* Offline badge */
+#offlineBadge{
+  position:fixed;top:max(10px,env(safe-area-inset-top));
+  left:50%;transform:translateX(-50%);
+  background:#b91c1c;color:#fff;border-radius:99px;
+  padding:5px 14px;font-size:11px;font-weight:900;
+  display:none;z-index:997;letter-spacing:.04em;
+  box-shadow:0 4px 12px rgba(0,0,0,.2);
+}
+#offlineBadge.show{ display:block; }
+
+/* Update banner */
+#pwaUpdateBanner{
+  position:fixed;top:max(10px,env(safe-area-inset-top));left:50%;
+  transform:translateX(-50%);
+  background:#166534;color:#fff;border-radius:12px;
+  padding:10px 16px;font-size:12px;font-weight:800;
+  display:none;z-index:997;cursor:pointer;
+  box-shadow:0 4px 16px rgba(0,0,0,.2);
+}
+#pwaUpdateBanner.show{ display:flex;align-items:center;gap:8px; }
+
+/* iOS install instructions */
+#iosInstallHint{
+  position:fixed;bottom:max(76px,calc(env(safe-area-inset-bottom)+76px));
+  left:50%;transform:translateX(-50%);
+  background:#1f2a7a;color:#fff;border-radius:16px;padding:14px 16px;
+  display:none;flex-direction:column;gap:8px;
+  box-shadow:0 8px 28px rgba(0,0,0,.3);
+  z-index:998;width:calc(100vw - 32px);max-width:400px;
+  animation:slideUp .35s ease;
+}
+#iosInstallHint.show{ display:flex; }
+.ios-step{ display:flex;align-items:center;gap:10px;font-size:13px;font-weight:700; }
+.ios-step span:first-child{ font-size:20px;flex-shrink:0; }
+
+/* Installed mode: hide install hints */
+@media (display-mode: standalone){
+  #pwaInstallBanner,#iosInstallHint{ display:none !important; }
+}
+
+.no-print{ display:block; }
+.rowControls{ margin-top:6px; display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+.rowControls .btn{ padding:6px 9px; font-size:11px; border-radius:12px; }
+.rowCount{ font-size:11.5px; color:var(--muted); font-weight:800; }
+
+/* ===== PRINT (corporativo) ===== */
+@media print{
+  body{ background:#fff; padding:0; }
+  .actions, .no-print, button, input, select, textarea, label{ display:none !important; }
+  #statusBadgePrint{ display:none !important; }
+
+  @page{ size:A4; margin:6mm; }
+
+  .sheet{
+    width:100% !important;
+    min-height:unset !important;
+    height:auto !important;
+    margin:0 !important;
+    box-shadow:none !important;
+    border:2px solid var(--blue) !important;
+    border-radius:0 !important;
+    padding:var(--pad-print) !important;
+    overflow:visible !important;
+    page-break-after:always;
+  }
+  .sheet:last-child{ page-break-after:auto; }
+
+  /* remove rodapés fixos (evita numeração errada quando o browser cria páginas internas) */
+  .pageNo, .confidential{ display:none !important; }
+
+  /* anexo menor e limitado */
+  #p1 .anexoPreview{ min-height:140px !important; padding:6px !important; gap:8px !important; }
+  #p1 .anexoThumb img{ height:105px !important; }
+  #p1 .anexoThumb:nth-child(n+5){ display:none !important; }
+  .anexoPlaceholder{ display:none !important; }
+
+  /* escopo PDF-safe (sem clamp) */
+  .serviceRows{ overflow:visible !important; }
+  .serviceRow{ break-inside:avoid !important; page-break-inside:avoid !important; }
+  .serviceRow .lineField{
+    display:block !important;
+    white-space:pre-wrap !important;
+    word-break:break-word !important;
+    overflow:visible !important;
+    font-size:var(--print-font) !important;
+    line-height:var(--print-line) !important;
+  }
+
+  /* pagamento estável */
+  .payBox{ break-inside:avoid !important; page-break-inside:avoid !important; }
+  #paymentLine{ font-size:12px !important; line-height:1.25 !important; white-space:normal !important; }
+  #paymentValores{ font-size:11.5px !important; line-height:1.25 !important; }
+  #paymentValores strong{ min-width:140px !important; }
+
+  /* evita cortes feios em blocos */
+  .box, .totalBox, .payBox, .respBox, .materiaisBlock, .obsBlock{ break-inside:avoid !important; page-break-inside:avoid !important; }
+
+  /* marca d'água mais suave */
+  .sheet::after{ color:rgba(31,42,122,.03) !important; }
+}
+</style>
+</head>
+
+<body>
+  <!-- PWA Splash Screen -->
+  <div id="pwaSplash">
+    <div class="sp-logo">
+      <svg width="64" height="64" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <text x="32" y="26" text-anchor="middle" font-family="Arial" font-weight="900" font-size="18" fill="#fff">MAX</text>
+        <text x="32" y="46" text-anchor="middle" font-family="Arial" font-weight="900" font-size="18" fill="rgba(255,255,255,.6)">TEC</text>
+      </svg>
+    </div>
+    <div class="sp-title">MAXTEC ORC</div>
+    <div class="sp-sub">Orçamentos de Engenharia</div>
+    <div class="sp-loader"><div class="sp-loader-bar"></div></div>
+  </div>
+
+  <!-- Install Banner (Android/Chrome) -->
+  <div id="pwaInstallBanner">
+    <div class="ib-icon">📲</div>
+    <div class="ib-text">
+      <div class="ib-title">Instalar Maxtec ORC</div>
+      <div class="ib-sub">Adicione à tela inicial e use offline</div>
+    </div>
+    <button class="ib-btn" onclick="pwaInstalar()">Instalar</button>
+    <button class="ib-close" onclick="pwaFecharBanner()">✕</button>
+  </div>
+
+  <!-- iOS Install Hint -->
+  <div id="iosInstallHint">
+    <div style="font-weight:950;font-size:14px;margin-bottom:4px">📲 Instalar no iPhone / iPad</div>
+    <div class="ios-step"><span>1️⃣</span><span>Toque em <strong>Compartilhar</strong> <span style="font-size:16px">⬆️</span> na barra do Safari</span></div>
+    <div class="ios-step"><span>2️⃣</span><span>Selecione <strong>"Adicionar à Tela de Início"</strong></span></div>
+    <div class="ios-step"><span>3️⃣</span><span>Toque em <strong>Adicionar</strong> — pronto!</span></div>
+    <button class="ib-btn" onclick="pwaFecharIosHint()" style="background:rgba(255,255,255,.2);color:#fff;margin-top:4px;width:100%;padding:10px">Entendido</button>
+  </div>
+
+  <!-- Offline Badge -->
+  <div id="offlineBadge">⚠ Sem conexão — modo offline</div>
+
+  <!-- Update Banner -->
+  <div id="pwaUpdateBanner" onclick="pwaAtualizarApp()">
+    <span>🔄</span><span>Nova versão disponível — toque para atualizar</span>
+  </div>
+
+  <div id="toast"></div>
+  <div id="progressBar" style="width:0%"></div>
+
+  <!-- Painel editar dados do representante -->
+  <div id="repPanel" class="no-print" style="position:fixed;top:72px;right:64px;width:340px;background:#fff;border:1px solid #d1d5db;border-radius:14px;box-shadow:0 10px 26px rgba(0,0,0,.12);padding:14px;display:none;z-index:1001">
+    <div style="font-weight:950;margin-bottom:10px;font-size:14px">👤 Dados do Representante</div>
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <div><label style="font-weight:800;font-size:11px;text-transform:uppercase">Nome</label>
+        <input id="repNomeInput" type="text" style="width:100%;margin-top:3px;padding:7px 10px;border:1px solid #d1d5db;border-radius:10px;font-weight:800;font-size:13px" value="Nome do Representante"/></div>
+      <div><label style="font-weight:800;font-size:11px;text-transform:uppercase">Cargo</label>
+        <input id="repCargoInput" type="text" style="width:100%;margin-top:3px;padding:7px 10px;border:1px solid #d1d5db;border-radius:10px;font-weight:800;font-size:13px" value="Representante de Vendas"/></div>
+      <div><label style="font-weight:800;font-size:11px;text-transform:uppercase">Telefone</label>
+        <input id="repTelInput" type="text" style="width:100%;margin-top:3px;padding:7px 10px;border:1px solid #d1d5db;border-radius:10px;font-weight:800;font-size:13px" value="(12) 99790-5966"/></div>
+      <div><label style="font-weight:800;font-size:11px;text-transform:uppercase">E-mail</label>
+        <input id="repEmailInput" type="text" style="width:100%;margin-top:3px;padding:7px 10px;border:1px solid #d1d5db;border-radius:10px;font-weight:800;font-size:13px" value="contato@maxteceng.com.br"/></div>
+      <div><label style="font-weight:800;font-size:11px;text-transform:uppercase">Site</label>
+        <input id="repSiteInput" type="text" style="width:100%;margin-top:3px;padding:7px 10px;border:1px solid #d1d5db;border-radius:10px;font-weight:800;font-size:13px" value="www.maxteceng.com.br"/></div>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:12px">
+      <button class="btn ok" type="button" onclick="saveRepData()">Salvar</button>
+      <button class="btn outline" type="button" onclick="toggleRepPanel()">Fechar</button>
+    </div>
+  </div>
+  <div id="historyPanel">
+    <div class="hTitle">📋 Histórico de versões</div>
+    <div id="historyList"><em style="color:#9ca3af;font-size:12px">Nenhuma versão salva ainda.</em></div>
+    <div style="margin-top:10px;display:flex;gap:8px">
+      <button class="btn ok" type="button" onclick="saveVersion()">Salvar versão agora</button>
+      <button class="btn outline" type="button" onclick="toggleHistory()">Fechar</button>
+    </div>
+  </div>
+
+  <!-- ===== PASTA ORÇAMENTOS MAXTEC ===== -->
+  <div id="pastaPanel" class="no-print" style="position:fixed;top:60px;right:64px;width:420px;background:#fff;border:2px solid #1f2a7a;border-radius:16px;box-shadow:0 16px 40px rgba(0,0,0,.18);padding:0;display:none;z-index:1002;overflow:hidden;max-height:80vh;display:none;flex-direction:column">
+    <div style="background:linear-gradient(90deg,#1f2a7a,#2c3bb5);padding:14px 16px;display:flex;align-items:center;justify-content:space-between">
+      <div style="display:flex;align-items:center;gap:10px">
+        <span style="font-size:20px">📁</span>
+        <div>
+          <div style="font-weight:950;font-size:14px;color:#fff;letter-spacing:.02em">ORÇAMENTOS MAXTEC</div>
+          <div id="pastaContagem" style="font-size:11px;color:rgba(255,255,255,.7);font-weight:700;margin-top:1px">0 orçamento(s) salvo(s)</div>
+        </div>
+      </div>
+      <button onclick="fecharPastaPanel()" style="background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.3);border-radius:10px;color:#fff;width:30px;height:30px;cursor:pointer;font-weight:950;font-size:14px">✕</button>
+    </div>
+
+    <!-- Barra de busca -->
+    <div style="padding:10px 14px;border-bottom:1px solid #e5e7eb">
+      <input id="pastaBusca" type="text" placeholder="🔍  Buscar orçamento..." oninput="filtrarOrcamentos(this.value)" style="width:100%;padding:8px 12px;border:1px solid #d1d5db;border-radius:10px;font-size:13px;font-weight:700;outline:none;box-sizing:border-box"/>
+    </div>
+
+    <!-- Lista de orçamentos -->
+    <div id="pastaLista" style="overflow-y:auto;flex:1;padding:10px 14px;max-height:calc(80vh - 200px)">
+      <div id="pastaVazia" style="text-align:center;padding:30px 20px;color:#9ca3af">
+        <div style="font-size:36px;margin-bottom:8px">📂</div>
+        <div style="font-weight:800;font-size:13px">Nenhum orçamento salvo ainda</div>
+        <div style="font-size:12px;margin-top:4px">Clique em "Salvar" para guardar o orçamento atual</div>
+      </div>
+    </div>
+
+    <!-- Rodapé -->
+    <div style="padding:10px 14px;border-top:1px solid #e5e7eb;display:flex;gap:8px;align-items:center">
+      <button class="btn ok" type="button" onclick="salvarOrcamento()" style="font-size:12px">💾 Novo Orçamento</button>
+      <button class="btn outline" type="button" onclick="fecharPastaPanel()" style="font-size:12px">Fechar</button>
+      <div id="pastaStatusMsg" style="flex:1;font-size:11px;color:#6b7280;font-weight:700;text-align:right"></div>
+    </div>
+  </div>
+
+  <!-- Modal de nome do orçamento -->
+  <div id="modalNomeOrc" style="position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:center;justify-content:center;z-index:2000">
+    <div style="background:#fff;border-radius:16px;padding:24px;width:380px;box-shadow:0 20px 50px rgba(0,0,0,.3)">
+      <div style="font-weight:950;font-size:16px;margin-bottom:6px">💾 Salvar Orçamento</div>
+      <div style="font-size:12px;color:#6b7280;font-weight:700;margin-bottom:14px">O orçamento será salvo na pasta <strong>ORÇAMENTOS MAXTEC</strong></div>
+      <div style="margin-bottom:10px">
+        <label style="font-weight:900;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:#374151">Nome do orçamento</label>
+        <input id="nomeOrcInput" type="text" placeholder="Ex: Orçamento Cliente ABC — 2026" style="width:100%;margin-top:4px;padding:10px 12px;border:2px solid #1f2a7a;border-radius:10px;font-weight:800;font-size:13px;box-sizing:border-box;outline:none"/>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:16px">
+        <button class="btn ok" type="button" onclick="confirmarSalvar()" style="flex:1;padding:10px">✅ Salvar</button>
+        <button class="btn outline" type="button" onclick="fecharModalNome()" style="flex:1;padding:10px">Cancelar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== DASHBOARD ===== -->
+  <div id="dashboardPanel" class="no-print">
+    <div class="dash-wrap">
+      <div class="dash-header">
+        <h2>📊 Dashboard — ORÇAMENTOS MAXTEC</h2>
+        <button class="dash-close" onclick="fecharDashboard()">✕</button>
+      </div>
+      <div class="dash-body">
+        <div class="dash-cards" id="dashCards"></div>
+        <div class="dash-section-title">Pipeline de Orçamentos</div>
+        <div class="dash-pipeline" id="dashPipeline"></div>
+        <div class="dash-section-title">Últimos Orçamentos</div>
+        <div id="dashTabela"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== TEMPLATES ===== -->
+  <div id="templatesPanel" class="no-print">
+    <div class="tpl-wrap">
+      <div class="tpl-header">
+        <h2>📋 Templates de Orçamento</h2>
+        <button class="dash-close" onclick="fecharTemplates()">✕</button>
+      </div>
+      <div class="tpl-body">
+        <div style="font-size:12px;color:#6b7280;font-weight:700;margin-bottom:14px">Clique em um template para preencher o orçamento atual com o modelo pré-configurado.</div>
+        <div class="tpl-grid" id="tplGrid"></div>
+        <div class="tpl-save-section">
+          <div style="font-weight:950;font-size:13px;margin-bottom:10px">💾 Salvar orçamento atual como template</div>
+          <div class="tpl-save-row">
+            <input id="tplNomeInput" type="text" placeholder="Nome do template (ex: Instalação Elétrica Padrão)"/>
+            <button class="btn ok" type="button" onclick="salvarTemplate()" style="white-space:nowrap;padding:9px 12px">Salvar</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== MARGEM OCULTA ===== -->
+  <div id="margemPanel" class="no-print">
+    <div class="marg-header">
+      <h3>💰 Margem / Custo Interno</h3>
+      <button onclick="fecharMargem()" style="background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.3);border-radius:8px;color:#fff;width:28px;height:28px;cursor:pointer;font-weight:950">✕</button>
+    </div>
+    <div class="marg-body">
+      <div style="font-size:11px;color:#9ca3af;font-weight:700;margin-bottom:12px">🔒 Uso interno — não aparece na impressão ou PDF</div>
+      <div class="marg-input-row">
+        <label>Custo (R$)</label>
+        <input id="margemCusto" type="number" min="0" step="0.01" placeholder="0,00" oninput="calcMargem()"/>
+      </div>
+      <div id="margemResultados">
+        <div class="marg-row"><span class="marg-label">Valor do Orçamento</span><span class="marg-val" id="mVenda">—</span></div>
+        <div class="marg-row"><span class="marg-label">Custo Informado</span><span class="marg-val" id="mCusto">—</span></div>
+        <div class="marg-row"><span class="marg-label">Lucro Bruto</span><span class="marg-val" id="mLucro" style="color:#166534">—</span></div>
+        <div class="marg-row"><span class="marg-label">Margem %</span><span class="marg-val" id="mPct" style="font-size:18px">—</span></div>
+        <div class="marg-bar-wrap"><div class="marg-bar" id="mBar" style="width:0%;background:#16a34a"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== WHATSAPP / EMAIL ===== -->
+  <div id="waPanel" class="no-print">
+    <div class="wa-header">
+      <h3>💬 Enviar por WhatsApp / E-mail</h3>
+      <button onclick="fecharWa()" style="background:rgba(255,255,255,.2);border:none;border-radius:8px;color:#fff;width:28px;height:28px;cursor:pointer;font-weight:950">✕</button>
+    </div>
+    <div class="wa-body">
+      <div class="wa-row">
+        <label>Telefone (WhatsApp)</label>
+        <input id="waTelefone" type="tel" placeholder="(12) 99999-9999" oninput="atualizarPreviewWa()"/>
+      </div>
+      <div class="wa-preview" id="waPreview"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn" type="button" onclick="enviarWhatsApp()" style="background:#25d366;flex:1;padding:10px;font-size:12px">📱 Abrir WhatsApp</button>
+        <button class="btn" type="button" onclick="enviarEmail()" style="background:#1f2a7a;flex:1;padding:10px;font-size:12px">✉️ Abrir E-mail</button>
+        <button class="btn" type="button" onclick="copiarMensagem()" style="background:#374151;flex:1;padding:10px;font-size:12px">📋 Copiar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== ASSINATURA DIGITAL ===== -->
+  <div id="assinaturaModal" class="no-print">
+    <div class="assin-wrap">
+      <div class="assin-header">
+        <h3>✍️ Assinatura Digital do Cliente</h3>
+        <button onclick="fecharAssinatura()" style="background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.3);border-radius:8px;color:#fff;width:28px;height:28px;cursor:pointer;font-weight:950">✕</button>
+      </div>
+      <div class="assin-body">
+        <div style="font-size:12px;font-weight:700;color:#374151;margin-bottom:10px">Peça ao cliente para assinar diretamente na tela. A assinatura será adicionada ao documento.</div>
+        <canvas id="assinaturaCanvas" width="520" height="200"></canvas>
+        <div class="assin-actions">
+          <button class="btn ok" type="button" onclick="confirmarAssinatura()" style="flex:1;padding:10px">✅ Confirmar Assinatura</button>
+          <button class="btn gray" type="button" onclick="limparAssinatura()" style="padding:10px">🗑 Limpar</button>
+          <button class="btn outline" type="button" onclick="fecharAssinatura()" style="padding:10px">Cancelar</button>
+        </div>
+        <div class="assin-preview-wrap" id="assinPreviewWrap">
+          <div style="font-size:11px;font-weight:900;color:#166534;margin-bottom:6px">✅ Assinatura capturada:</div>
+          <img id="assinPreviewImg" alt="Assinatura capturada"/>
+          <button class="btn danger" type="button" onclick="removerAssinatura()" style="margin-top:8px;font-size:11px;padding:5px 10px">Remover assinatura</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Painel limpar vazios -->
+  <div id="cleanPanel" class="no-print">
+    <div class="cpTitle">🧹 Campos e Títulos Vazios</div>
+    <p class="cpDesc">Veja quantos itens estão sem preenchimento. Use "Ocultar na Impressão" para escondê-los apenas no PDF/impressão, sem apagar os dados.</p>
+    <div id="cleanStats"></div>
+    <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
+      <button class="btn highlight" id="btnHideEmpty" type="button" onclick="togglePrintHideEmpty()">🖨 Ocultar Vazios na Impressão</button>
+      <button class="btn gray" type="button" onclick="trimAllEmpty()">✂ Remover Linhas Vazias</button>
+      <button class="btn outline" type="button" onclick="closeCleanPanel()">Fechar</button>
+    </div>
+  </div>
+
+  <!-- Finder de campos -->
+  <div id="fieldFinder" style="display:none;flex-direction:row">
+    <span style="font-size:13px;font-weight:900">🔍</span>
+    <input id="fieldFinderInput" type="text" placeholder="Buscar no documento..." oninput="runFieldFinder(this.value)" onkeydown="if(event.key==='Escape')closeFieldFinder()"/>
+    <span id="fieldFinderCount" style="font-size:12px;color:#6b7280;font-weight:800;white-space:nowrap"></span>
+    <button class="btn outline" type="button" onclick="closeFieldFinder()" style="padding:4px 8px;font-size:12px">✕</button>
+  </div>
+  <!-- Toolbar (recolhível) -->
+  <div class="actions collapsed no-print" id="actions">
+    <div class="toggle" onclick="toggleActions()" title="Menu">≡</div>
+
+    <button class="btn action-item" type="button" onclick="salvarOrcamento()" style="background:#0f6b35;font-size:12px;padding:9px 11px;font-weight:950">💾 Salvar</button>
+    <button class="btn action-item" type="button" onclick="salvarAlteracoes()" id="btnSalvarAlteracoes" style="background:#1d6b3a;font-size:12px;padding:9px 11px;display:none">✏️ Salvar Alterações</button>
+    <button class="btn action-item" type="button" onclick="abrirPastaOrcamentos()" style="background:#1f4e8c;font-size:12px;padding:9px 11px">📁 Pasta Orçamentos</button>
+    <button class="btn action-item" type="button" onclick="abrirDashboard()" style="background:#1e3a8a;font-size:12px;padding:9px 11px">📊 Dashboard</button>
+    <button class="btn action-item" type="button" onclick="abrirTemplates()" style="background:#7c3aed;font-size:12px;padding:9px 11px">📋 Templates</button>
+
+    <button class="btn action-item" type="button" onclick="gerarPDF()" style="background:#1d4ed8;font-size:12px;padding:9px 11px">📄 Gerar PDF</button>
+    <button class="btn action-item" type="button" onclick="printSafe()" style="background:#2563eb;font-size:12px;padding:9px 11px">🖨 Imprimir</button>
+    <button class="btn ok action-item" type="button" onclick="exportJSON()" style="font-size:12px;padding:9px 11px">💾 Backup JSON</button>
+
+    <button class="btn action-item" type="button" onclick="abrirMargem()" style="background:#92400e;font-size:12px;padding:9px 11px">💰 Margem</button>
+    <button class="btn action-item" type="button" onclick="abrirWhatsApp()" style="background:#16a34a;font-size:12px;padding:9px 11px">💬 WhatsApp / E-mail</button>
+    <button class="btn action-item" type="button" onclick="abrirAssinatura()" style="background:#0f766e;font-size:12px;padding:9px 11px">✍️ Assinatura</button>
+
+    <button class="btn action-item" type="button" onclick="openCleanPanel()" style="background:#7c3aed;font-size:12px;padding:9px 11px" id="btnClean">🧹 Limpar Vazios</button>
+
+    <button class="btn gray action-item" type="button" onclick="setHoje()">📅 Hoje</button>
+
+    <label class="btn ok action-item" for="importFile" style="cursor:pointer">📂 Importar JSON</label>
+    <input id="importFile" class="no-print" type="file" accept="application/json,.json" style="display:none"/>
+
+    <button class="btn gray action-item" type="button" onclick="exportCSV()">📊 Exportar CSV</button>
+
+    <button class="btn outline action-item" type="button" onclick="toggleReadOnly()" id="btnRO">Leitura: OFF</button>
+
+    <button class="btn outline action-item" type="button" onclick="toggleHighlightEmpty()" id="btnHL">Campos vazios</button>
+
+    <button class="btn outline action-item" type="button" onclick="toggleHistory()">📋 Histórico</button>
+
+    <button class="btn outline action-item" type="button" onclick="openFieldFinder()">🔍 Buscar</button>
+
+    <button class="btn outline action-item" type="button" onclick="toggleClientPanel()">👥 Clientes</button>
+
+    <label class="btn outline action-item" for="logoFile" style="cursor:pointer">🖼 Logo</label>
+    <input id="logoFile" class="no-print" type="file" accept="image/*" style="display:none"/>
+
+    <button class="btn outline action-item" type="button" onclick="toggleRepPanel()">👤 Representante</button>
+
+    <button class="btn danger action-item" type="button" onclick="resetAll()">🗑 Limpar</button>
+
+    <div class="action-item" id="autoSaveIndicator" style="font-size:10px;color:#6b7280;font-weight:800;text-align:center;padding:2px 4px">✓ Salvo</div>
+  </div>
+
+  <!-- Painel Clientes -->
+  <div id="clientPanel" class="no-print" style="position:fixed;top:72px;right:64px;width:330px;background:#fff;border:1px solid #d1d5db;border-radius:14px;box-shadow:0 10px 26px rgba(0,0,0,.12);padding:12px;display:none;z-index:1000">
+    <div style="font-weight:950;margin-bottom:8px">Clientes</div>
+    <select id="clientSelect" style="width:100%;padding:10px;border-radius:12px;border:1px solid #d1d5db;font-weight:800"></select>
+    <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+      <button class="btn ok" type="button" onclick="saveClient()">Salvar</button>
+      <button class="btn gray" type="button" onclick="loadClient()">Carregar</button>
+      <button class="btn danger" type="button" onclick="deleteClient()">Excluir</button>
+      <button class="btn outline" type="button" onclick="toggleClientPanel()">Fechar</button>
+    </div>
+    <div style="margin-top:10px;font-size:11px;color:#6b7280;font-weight:700">Salvo no navegador.</div>
+  </div>
+
+  <!-- ========================= PÁGINA 1 ========================= -->
+  <div class="sheet pageBreak" id="p1">
+    <div class="topLine">
+      <div id="topDate" contenteditable="true">00/00/0000</div>
+      <div id="topBudget" contenteditable="true">ORC-0000-0000</div>
+    </div>
+
+    <div class="headerBox">
+      <div class="logoBox" onclick="$('logoFile').click()" title="Clique para trocar a logo" style="cursor:pointer;position:relative">
+        <img id="logo1" alt="Logo MAXTEC" onerror="this.src=FALLBACK_LOGO"/>
+        <div class="no-print" style="position:absolute;bottom:2px;right:2px;background:rgba(31,42,122,.7);border-radius:6px;padding:2px 4px;font-size:8px;color:#fff;font-weight:900;pointer-events:none">trocar</div>
+      </div>
+      <div>
+        <div class="companyTitle">Maxtec Soluções em Engenharia LTDA</div>
+        <div class="companySub">Monsenhor Barbosa, 134 - Vila dos Comerciários 2 -<br/>Taubaté - SP - CEP: 12053-820</div>
+        <div class="companyFaded">MAXTEC SOLUÇÕES EM ENGENHARIA LTDA • CNPJ: 14.504.758/0001-71</div>
+        <div class="docNote">Documento para fins de orçamento / proposta técnico-comercial</div>
+      </div>
+      <div class="phoneRight">(12) 99790-5966</div>
+    </div>
+
+    <div class="row2">
+      <div class="box">
+        <div style="display:flex;align-items:flex-start;gap:10px;margin-bottom:8px">
+          <!-- Logo do cliente -->
+          <div id="clientLogoBox" onclick="$('clientLogoFile').click()" title="Clique para adicionar logo do cliente"
+               style="width:64px;height:64px;border:2px dashed #cfd6e2;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;overflow:hidden;background:#f9fafb;transition:border-color .15s">
+            <img id="clientLogoImg" alt="" style="width:100%;height:100%;object-fit:contain;display:none"/>
+            <span id="clientLogoPh" style="font-size:9px;font-weight:900;color:#9ca3af;text-align:center;line-height:1.3;padding:4px">Logo<br>cliente</span>
+          </div>
+          <input id="clientLogoFile" type="file" accept="image/*" style="display:none" class="no-print" onchange="loadClientLogo(this)"/>
+          <div style="flex:1">
+            <div class="boxTitle" style="font-size:14px;font-weight:950;margin-bottom:6px">Cliente: <span id="clientCompany" contenteditable="true"></span></div>
+            <div class="twoColsSmall">
+              <div>
+                <span class="label">CNPJ</span><span class="lineField" id="clientCnpj" contenteditable="true"></span>
+                <span class="label">Endereço</span><span class="lineField" id="clientAddress" contenteditable="true"></span>
+                <span class="label">A/C (Contato)</span><span class="lineField" id="clientAC" contenteditable="true"></span>
+                <span class="label">Referência / Proposta</span><span class="lineField" id="clientProposal" contenteditable="true"></span>
+              </div>
+              <div>
+                <span class="label" style="opacity:.7">E-mail do contato</span><span class="lineField" id="clientEmailAC" contenteditable="true"></span>
+                <span class="label">Código NF</span><span class="lineField" id="nfCode" contenteditable="true"></span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <!-- Botão remover logo cliente (só no editor) -->
+        <div class="no-print" id="clientLogoRemoveWrap" style="display:none;margin-top:2px">
+          <button class="btn danger" type="button" onclick="removerClienteLogo()" style="font-size:10px;padding:3px 8px">✕ Remover logo</button>
+        </div>
+      </div>
+
+      <div class="box">
+        <div class="boxTitle">Previsão de entrega</div>
+        <div id="deliveryText" style="font-weight:800;font-size:12px;line-height:1.55;padding:4px 2px;border-bottom:1px solid #111;min-height:32px">
+          O PRAZO DA EXECUÇÃO DAS ATIVIDADES SERÃO CONSIDERADOS <span id="prazoDisplay">10</span> DIAS.
+        </div>
+        <div class="no-print" style="margin-top:6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <span style="font-weight:800;font-size:12px">Dias:</span>
+          <input id="prazoDias" type="number" min="1" max="999" value="10"
+                 style="width:70px;padding:5px 8px;border:1px solid #bfc7d3;border-radius:12px;font-weight:900;font-size:13px;text-align:center"
+                 oninput="updatePrazo()"/>
+          <span style="font-size:11px;color:var(--muted);font-weight:700">altere o número de dias</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="sectionTitle">Apresentação institucional</div>
+    <div class="box" style="margin-top:6px;min-height:64px">
+      <span class="lineField" id="presentation" contenteditable="true" style="border-bottom:none;min-height:50px">
+        Prezados Senhores,<br><br>
+        A MAXTEC Soluções em Engenharia LTDA apresenta a presente proposta técnico-comercial, elaborada com foco na qualidade, segurança e atendimento aos prazos acordados, em conformidade com as normas técnicas aplicáveis e as melhores práticas de engenharia.
+      </span>
+    </div>
+
+    <div class="sectionTitle">Anexo</div>
+    <div class="no-print" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-top:6px;margin-bottom:4px">
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+        <label class="label" for="anexoFile" style="margin:0;cursor:pointer">Imagem</label>
+        <input id="anexoFile" type="file" accept="image/*" multiple/>
+        <button class="btn gray" type="button" onclick="clearAnexo()">Remover tudo</button>
+        <span class="rowCount" id="anexoImgCount">0 / 10 imagens</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px">
+        <input type="checkbox" id="showAnexoImg" checked onchange="toggleAnexoImg()"/>
+        <label for="showAnexoImg" style="font-weight:900;font-size:12px;cursor:pointer">Mostrar área de imagem</label>
+      </div>
+    </div>
+
+    <div id="anexoArea" class="anexoArea">
+      <div class="anexoCols">
+        <div class="anexoCol">
+          <span class="label">Descrição</span>
+          <div id="anexoDescRows"></div>
+          <div class="rowControls no-print">
+            <button class="btn gray" type="button" onclick="addAnexoDescRow()">+ Linha</button>
+            <button class="btn danger" type="button" onclick="removeAnexoDescRow()">− Linha</button>
+            <span class="rowCount" id="anexoDescCount"></span>
+          </div>
+        </div>
+        <div class="anexoCol">
+          <span class="label">Observações</span>
+          <div id="anexoObsRows"></div>
+          <div class="rowControls no-print">
+            <button class="btn gray" type="button" onclick="addAnexoObsRow()">+ Linha</button>
+            <button class="btn danger" type="button" onclick="removeAnexoObsRow()">− Linha</button>
+            <span class="rowCount" id="anexoObsCount"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="anexoPreview" id="anexoPreviewBox">
+        <div class="anexoPlaceholder" id="anexoPh">Anexo</div>
+      </div>
+    </div>
+
+    <div class="tableHead single-col">Escopo de Trabalho</div>
+    <div class="serviceRows" id="servicesRows"></div>
+
+    <div class="rowControls no-print">
+      <button class="btn gray" type="button" onclick="addServiceRow()">+ Linha</button>
+      <button class="btn danger" type="button" onclick="removeServiceRow()">− Linha</button>
+      <button class="btn outline" type="button" onclick="trimEmptyScope()">Remover vazias</button>
+      <span class="rowCount" id="svcRowCount"></span>
+    </div>
+
+    <div class="confidential">Uso restrito • Documento confidencial</div>
+    <div class="pageNo">Página 1</div>
+  </div>
+
+  <!-- ========================= PÁGINA 2 ========================= -->
+  <div class="sheet pageBreak" id="p2">
+    <div class="topLine">
+      <div id="topDate2" contenteditable="true">00/00/0000</div>
+      <div id="topBudget2" contenteditable="true">ORC-0000-0000</div>
+    </div>
+
+    <div class="headerBox">
+      <div class="logoBox" onclick="$('logoFile').click()" style="cursor:pointer"><img id="logo2" alt="Logo MAXTEC" onerror="this.src=FALLBACK_LOGO"/></div>
+      <div>
+        <div class="companyTitle">Maxtec Soluções em Engenharia LTDA</div>
+        <div class="companySub">Monsenhor Barbosa, 134 - Vila dos Comerciários 2 -<br/>Taubaté - SP - CEP: 12053-820</div>
+        <div class="companyFaded">MAXTEC SOLUÇÕES EM ENGENHARIA LTDA • CNPJ: 14.504.758/0001-71</div>
+        <div class="docNote">Documento para fins de orçamento / proposta técnico-comercial</div>
+      </div>
+      <div class="phoneRight">(12) 99790-5966</div>
+    </div>
+
+    <div class="sectionTitle">Materiais</div>
+    <div class="materiaisBlock" id="materiaisBlock"></div>
+    <div class="rowControls no-print">
+      <button class="btn gray" type="button" onclick="addMatRow()">+ Linha</button>
+      <button class="btn danger" type="button" onclick="removeMatRow()">− Linha</button>
+      <span class="rowCount" id="matRowCount"></span>
+    </div>
+
+    <div class="no-print" style="margin-top:10px;display:flex;align-items:center;gap:8px">
+      <input type="checkbox" id="showObs" onchange="toggleObs()"/>
+      <label for="showObs" style="font-weight:900;font-size:12px;cursor:pointer">Incluir Observações</label>
+    </div>
+
+    <div class="obsBlock obs-hidden" id="obsBlock">
+      <div style="font-weight:950;margin-bottom:6px;text-transform:uppercase">Observações</div>
+      <div id="obsRows"></div>
+    </div>
+    <div class="rowControls no-print obs-hidden" id="obsControls">
+      <button class="btn gray" type="button" onclick="addObsRow()">+ Linha</button>
+      <button class="btn danger" type="button" onclick="removeObsRow()">− Linha</button>
+      <span class="rowCount" id="obsRowCount"></span>
+    </div>
+
+    <div class="sectionTitle">Responsabilidades</div>
+    <div class="respBox">
+      <div class="respGrid">
+        <div class="respCol">
+          <div class="respColTitle">MAXTEC</div>
+          <div id="respMRows"></div>
+          <div class="rowControls no-print" style="justify-content:center;margin-top:4px">
+            <button class="btn gray" type="button" onclick="addRespRow('M')">+ Linha</button>
+            <button class="btn danger" type="button" onclick="removeRespRow('M')">− Linha</button>
+            <span class="rowCount" id="respMCount"></span>
+          </div>
+        </div>
+        <div class="respCol">
+          <div class="respColTitle" id="respClientTitle">Cliente</div>
+          <div id="respCRows"></div>
+          <div class="rowControls no-print" style="justify-content:center;margin-top:4px">
+            <button class="btn gray" type="button" onclick="addRespRow('C')">+ Linha</button>
+            <button class="btn danger" type="button" onclick="removeRespRow('C')">− Linha</button>
+            <span class="rowCount" id="respCCount"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="totalTitle">Valor total</div>
+    <div class="totalBox">
+      <!-- Subtotal + desconto -->
+      <div id="discountRow" class="no-print" style="display:flex;gap:10px;align-items:center;margin-bottom:8px;flex-wrap:wrap">
+        <span style="font-weight:900;font-size:12px">Subtotal bruto (R$):</span>
+        <div id="subtotalDisplay" style="font-weight:950;font-size:13px;color:#374151">—</div>
+        <span style="font-weight:900;font-size:12px;margin-left:10px">Desconto (%):</span>
+        <input id="discountPct" type="number" min="0" max="100" value="0"
+          style="width:70px;padding:5px 8px;border:1px solid #bfc7d3;border-radius:10px;font-weight:900;font-size:13px;text-align:center"
+          oninput="applyDiscount()"/>
+        <button class="btn gray" type="button" onclick="applyDiscount()" style="font-size:11px">Aplicar</button>
+        <span id="discountAmt" style="font-size:12px;color:#b91c1c;font-weight:800"></span>
+      </div>
+      <div id="totalValue" class="totalValue" contenteditable="true">R$ 0,00</div>
+      <div id="totalExtenso" class="extenso" contenteditable="true"></div>
+      <div style="margin-top:6px;font-size:11.5px;font-weight:800;color:#374151">Validade: 15 (quinze) dias corridos.</div>
+      <div class="no-print" style="margin-top:8px;display:flex;gap:10px;align-items:center">
+        <input id="autoExtenso" type="checkbox" checked onchange="onAutoExtensoChange()"/>
+        <label for="autoExtenso" style="font-weight:900">Extenso automático</label>
+      </div>
+    </div>
+
+    <div class="sectionTitle">Forma de pagamento</div>
+    <div class="payBox">
+      <div class="no-print" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+        <div style="font-weight:900">Entrada (%)</div>
+        <input id="entryPct" type="number" min="0" max="100" value="30" style="width:90px;padding:8px;border-radius:12px;border:1px solid #d1d5db;font-weight:900" oninput="recalcPayment()"/>
+        <div style="font-weight:900">Saldo (%)</div>
+        <input id="exitPct" type="number" min="0" max="100" value="70" style="width:90px;padding:8px;border-radius:12px;border:1px solid #d1d5db;font-weight:900" oninput="recalcPayment()"/>
+        <button class="btn gray" type="button" onclick="recalcPayment()">Atualizar</button>
+      </div>
+
+      <div id="paymentLine" class="payLine" contenteditable="true">
+        Condições de pagamento: Entrada de 30% (trinta por cento) na aprovação • Saldo de 70% (setenta por cento) na conclusão.
+      </div>
+      <div id="paymentValores"></div>
+    </div>
+  </div>
+
+  <!-- ========================= PÁGINA 3 ========================= -->
+  <div class="sheet" id="p3">
+    <div class="topLine">
+      <div id="topDate3" contenteditable="true">00/00/0000</div>
+      <div id="topBudget3" contenteditable="true">ORC-0000-0000</div>
+    </div>
+
+    <div class="headerBox">
+      <div class="logoBox" onclick="$('logoFile').click()" style="cursor:pointer"><img id="logo3" alt="Logo MAXTEC" onerror="this.src=FALLBACK_LOGO"/></div>
+      <div>
+        <div class="companyTitle">Maxtec Soluções em Engenharia LTDA</div>
+        <div class="companySub">Monsenhor Barbosa, 134 - Vila dos Comerciários 2 -<br/>Taubaté - SP - CEP: 12053-820</div>
+        <div class="companyFaded">MAXTEC SOLUÇÕES EM ENGENHARIA LTDA • CNPJ: 14.504.758/0001-71</div>
+        <div class="docNote">Documento para fins de orçamento / proposta técnico-comercial</div>
+      </div>
+      <div class="phoneRight">(12) 99790-5966</div>
+    </div>
+
+    <div class="sectionTitle">Condições gerais</div>
+    <div class="box" id="condBox" style="min-height:60px"><div id="condRows"></div></div>
+    <div class="rowControls no-print">
+      <button class="btn gray" type="button" onclick="addCondRow()">+ Linha</button>
+      <button class="btn danger" type="button" onclick="removeCondRow()">− Linha</button>
+      <span class="rowCount" id="condRowCount"></span>
+    </div>
+
+    <div class="assinComercial">
+      <div class="assinComercialFoto" id="assinFotoBox">
+        <img id="assinFotoImg" alt="Foto representante"/>
+        <span id="assinFotoPh" style="font-size:9px;line-height:1.2">Foto</span>
+      </div>
+
+      <div class="assinComercialInfo">
+        <div class="assinComercialNome" id="assinNome">Nome do Representante</div>
+        <div class="assinComercialCargo" id="assinCargo">Representante de Vendas</div>
+
+        <div class="assinComercialContatos">
+          <div class="assinComercialContato"><span style="font-weight:950">☎</span><span id="assinTelefone">(12) 99790-5966</span></div>
+          <div class="assinComercialContato"><span style="font-weight:950">✉</span><span id="assinEmail">contato@maxteceng.com.br</span></div>
+          <div class="assinComercialContato"><span style="font-weight:950">🌐</span><span id="assinSite">www.maxteceng.com.br</span></div>
+        </div>
+
+        <div class="assinComercialEmpresa">MAXTEC SOLUÇÕES EM ENGENHARIA LTDA • Monsenhor Barbosa, 134 - Taubaté - SP</div>
+      </div>
+
+      <div class="no-print" style="display:flex;flex-direction:column;gap:6px;align-items:center;justify-content:center">
+        <label class="assinComercialFotoLabel" for="assinFotoFile">+ Foto</label>
+        <input type="file" id="assinFotoFile" accept="image/*" style="display:none" onchange="loadAssinFoto(this)"/>
+        <button class="btn danger" type="button" onclick="clearAssinFoto()" style="font-size:11px;padding:4px 8px">Remover</button>
+      </div>
+    </div>
+
+    <div class="sectionTitle" style="margin-top:14px">Encerramento</div>
+    <div class="box" style="min-height:70px;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px">
+      <div style="font-size:12.5px;color:#374151;font-weight:700">Sendo o que se apresenta para o momento, colocamo-nos à disposição para quaisquer esclarecimentos.</div>
+      <div style="font-weight:950;text-transform:uppercase;margin-top:4px">Atenciosamente</div>
+      <div style="margin-top:6px;font-weight:950;text-transform:uppercase;font-size:12.5px">MAXTEC SOLUÇÕES EM ENGENHARIA LTDA.</div>
+      <div style="margin-top:4px;font-style:italic;color:var(--muted);font-size:11.5px;font-weight:700">Excelência em implantações elétricas desde 2011.</div>
+    </div>
+
+    <!-- Status badge + QR (visível só na impressão) -->
+    <div style="margin-top:12px;display:flex;justify-content:space-between;align-items:flex-end;gap:10px">
+      <div id="statusBadgePrint" style="display:flex;flex-direction:column;gap:6px">
+        <div id="statusBadge" style="display:inline-flex;align-items:center;gap:8px;padding:8px 16px;border-radius:999px;font-weight:950;font-size:13px;letter-spacing:.04em;background:#dcfce7;color:#166534;border:2px solid #166534">
+          <span id="statusBadgeIcon">✓</span>
+          <span id="statusBadgeText">EM ELABORAÇÃO</span>
+        </div>
+        <div class="no-print" style="margin-top:4px">
+          <span style="font-weight:900;font-size:12px;margin-right:8px">Status:</span>
+          <select id="statusSelect" onchange="updateStatus()" style="padding:6px 10px;border-radius:10px;border:1px solid #d1d5db;font-weight:800;font-size:12px">
+            <option value="elaboracao">Em elaboração</option>
+            <option value="enviado">Enviado ao cliente</option>
+            <option value="aprovado">Aprovado</option>
+            <option value="revisao">Em revisão</option>
+            <option value="cancelado">Cancelado</option>
+          </select>
+        </div>
+      </div>
+      <div style="text-align:center">
+        <canvas id="qrCanvas" width="80" height="80" style="border:1px solid #e5e7eb;border-radius:8px;display:block"></canvas>
+        <div style="font-size:9px;color:#9ca3af;font-weight:800;margin-top:3px">www.maxteceng.com.br</div>
+      </div>
+    </div>
+
+    <!-- Assinatura do cliente (aparece só quando assinado) -->
+    <div id="assinaturaDisplay" style="display:none;margin-top:12px;border:1px solid #d1d5db;border-radius:14px;padding:12px">
+      <div style="font-size:11px;font-weight:900;text-transform:uppercase;letter-spacing:.04em;color:#6b7280;margin-bottom:8px">Aprovação do Cliente</div>
+      <div style="display:flex;align-items:flex-end;gap:20px">
+        <div style="flex:1">
+          <img id="assinaturaImgDoc" alt="Assinatura do cliente" style="max-height:70px;border-bottom:2px solid #111;display:block;width:100%;object-fit:contain"/>
+          <div style="font-size:10px;font-weight:800;color:#6b7280;margin-top:4px" id="assinaturaDataDoc"></div>
+        </div>
+        <div style="text-align:center;min-width:150px">
+          <div style="border-bottom:2px solid #111;height:70px"></div>
+          <div style="font-size:10px;font-weight:800;color:#6b7280;margin-top:4px">Maxtec Soluções em Engenharia</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+/* ===== util ===== */
+const $ = id => document.getElementById(id);
+const DEFAULT_LOGO = "https://horizons-cdn.hostinger.com/15c8f043-722c-4e65-b0f3-2b76caca3301/4ca95a8e96f2ff27f3b6ab1df7ec674e.png";
+
+/* SVG fallback inline — nunca some mesmo sem internet */
+const FALLBACK_LOGO = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='84' height='84' viewBox='0 0 84 84'%3E%3Crect width='84' height='84' rx='12' fill='%231f2a7a'/%3E%3Ctext x='42' y='30' text-anchor='middle' font-family='Arial' font-weight='900' font-size='18' fill='%23fff'%3EMAX%3C/text%3E%3Ctext x='42' y='52' text-anchor='middle' font-family='Arial' font-weight='900' font-size='18' fill='%232c3bb5'%3ETEC%3C/text%3E%3Ctext x='42' y='68' text-anchor='middle' font-family='Arial' font-weight='700' font-size='8' fill='rgba(255,255,255,.6)'%3EENGENHARIA%3C/text%3E%3C/svg%3E";
+
+/* ===== toolbar toggle ===== */
+function toggleActions(){
+  const a = $('actions');
+  a.classList.toggle('collapsed');
+}
+
+/* ===== logo (upload + persist) ===== */
+function setLogo(src){
+  ['logo1','logo2','logo3'].forEach(id=>{ const el=$(id); if(el){ el.src = src; } });
+  localStorage.setItem('maxtec_logo', src);
+}
+(function initLogo(){
+  setLogo(localStorage.getItem('maxtec_logo') || DEFAULT_LOGO);
+})();
+$('logoFile').addEventListener('change', function(){
+  const f = this.files && this.files[0];
+  if(!f) return;
+  const r = new FileReader();
+  r.onload = e => setLogo(e.target.result);
+  r.readAsDataURL(f);
+  this.value='';
+});
+
+/* ===== logo do CLIENTE ===== */
+function loadClientLogo(input){
+  const f = input.files && input.files[0];
+  if(!f) return;
+  const r = new FileReader();
+  r.onload = e => aplicarClientLogo(e.target.result);
+  r.readAsDataURL(f);
+  input.value='';
+}
+function aplicarClientLogo(src){
+  const img = $('clientLogoImg');
+  const ph  = $('clientLogoPh');
+  const box = $('clientLogoBox');
+  const rem = $('clientLogoRemoveWrap');
+  if(img){ img.src=src; img.style.display='block'; }
+  if(ph)  ph.style.display='none';
+  if(box){ box.style.border='2px solid #1f2a7a'; box.title='Logo do cliente'; }
+  if(rem) rem.style.display='block';
+  localStorage.setItem('maxtec_client_logo', src);
+  scheduleAutoSave();
+}
+function removerClienteLogo(){
+  const img = $('clientLogoImg');
+  const ph  = $('clientLogoPh');
+  const box = $('clientLogoBox');
+  const rem = $('clientLogoRemoveWrap');
+  if(img){ img.src=''; img.style.display='none'; }
+  if(ph)  ph.style.display='block';
+  if(box){ box.style.border='2px dashed #cfd6e2'; box.title='Clique para adicionar logo do cliente'; }
+  if(rem) rem.style.display='none';
+  localStorage.removeItem('maxtec_client_logo');
+  scheduleAutoSave();
+}
+(function initClientLogo(){
+  const src = localStorage.getItem('maxtec_client_logo');
+  if(src) aplicarClientLogo(src);
+})();
+
+/* ===== client panel ===== */
+function toggleClientPanel(){
+  const p = $('clientPanel');
+  p.style.display = (p.style.display === 'block') ? 'none' : 'block';
+  if(p.style.display==='block'){ refreshClientSelect(); $('repPanel').style.display='none'; $('historyPanel').style.display='none'; }
+}
+
+/* ===== toast ===== */
+let __toastTimer=null;
+function showToast(msg, duration=2200){
+  const t=$('toast'); t.innerText=msg; t.classList.add('show');
+  clearTimeout(__toastTimer);
+  __toastTimer=setTimeout(()=>t.classList.remove('show'), duration);
+}
+
+/* ===== barra de progresso de preenchimento ===== */
+function updateProgress(){
+  const fields = document.querySelectorAll('[contenteditable="true"]');
+  if(!fields.length) return;
+  let filled=0;
+  fields.forEach(el=>{ if((el.innerText||'').trim().length>0) filled++; });
+  const pct = Math.round(filled/fields.length*100);
+  $('progressBar').style.width = pct+'%';
+}
+
+/* ===== highlight campos vazios ===== */
+let highlightEmpty=false;
+function toggleHighlightEmpty(){
+  highlightEmpty=!highlightEmpty;
+  document.body.classList.toggle('highlight-empty', highlightEmpty);
+  $('btnHL').innerText = highlightEmpty ? '✓ Campos vazios' : 'Campos vazios';
+  $('btnHL').style.background = highlightEmpty ? '#fef3c7' : '';
+  $('btnHL').style.color = highlightEmpty ? '#92400e' : '';
+  if(highlightEmpty) showToast('Campos vazios destacados em vermelho');
+}
+
+/* ===== read-only mode ===== */
+let readOnly = false;
+function applyReadOnly(){
+  if(readOnly){
+    document.querySelectorAll('[contenteditable="true"]').forEach(el=>{
+      el.setAttribute('contenteditable', 'false');
+      el.setAttribute('data-was-editable','1');
+    });
+  } else {
+    document.querySelectorAll('[data-was-editable="1"]').forEach(el=>{
+      el.setAttribute('contenteditable', 'true');
+      el.removeAttribute('data-was-editable');
+    });
+  }
+  $('btnRO').innerText = `Leitura: ${readOnly ? 'ON' : 'OFF'}`;
+  localStorage.setItem('maxtec_readonly', readOnly ? '1' : '0');
+  document.body.classList.toggle('readonly-mode', readOnly);
+  showToast(readOnly ? '🔒 Modo leitura ativado' : '✏️ Modo edição ativado');
+}
+function toggleReadOnly(){ readOnly = !readOnly; applyReadOnly(); }
+(function initRO(){
+  readOnly = (localStorage.getItem('maxtec_readonly') === '1');
+  applyReadOnly();
+})();
+
+/* ===== orçamento automático ===== */
+function gerarNumeroOrcamento(){
+  return gerarNumeroOrcamentoInteligente();
+}
+function syncHeader(){
+  const date = ($('topDate')?.innerText || '').trim();
+  const budget = ($('topBudget')?.innerText || '').trim();
+  if($('topDate2')) $('topDate2').innerText = date;
+  if($('topDate3')) $('topDate3').innerText = date;
+  if($('topBudget2')) $('topBudget2').innerText = budget;
+  if($('topBudget3')) $('topBudget3').innerText = budget;
+}
+['topDate','topBudget'].forEach(id=>{ const el=$(id); if(el) el.addEventListener('input', syncHeader); });
+
+function setHoje(){
+  const hoje = new Date().toLocaleDateString('pt-BR');
+  ['topDate','topDate2','topDate3'].forEach(id=>{ if($(id)) $(id).innerText = hoje; });
+  syncHeader();
+}
+function updatePrazo(){
+  const val = parseInt($('prazoDias').value || '10', 10);
+  if($('prazoDisplay')) $('prazoDisplay').innerText = isNaN(val) ? 10 : val;
+}
+
+/* ===== clientes ===== */
+function loadClients(){ try{ return JSON.parse(localStorage.getItem('maxtec_clients')||'[]'); }catch(e){ return []; } }
+function saveClients(list){ localStorage.setItem('maxtec_clients', JSON.stringify(list||[])); }
+function refreshClientSelect(){
+  const sel = $('clientSelect');
+  const list = loadClients();
+  sel.innerHTML = '';
+  const opt0 = document.createElement('option');
+  opt0.value = ''; opt0.textContent = 'Selecionar cliente...';
+  sel.appendChild(opt0);
+  list.forEach((c, idx)=>{
+    const o = document.createElement('option');
+    o.value = String(idx);
+    o.textContent = c.nome ? c.nome : `Cliente ${idx+1}`;
+    sel.appendChild(o);
+  });
+}
+function getClientPayload(){
+  return {
+    nome: $('clientCompany')?.innerText||'',
+    cnpj: $('clientCnpj')?.innerText||'',
+    endereco: $('clientAddress')?.innerText||'',
+    contato: $('clientAC')?.innerText||'',
+    email: $('clientEmailAC')?.innerText||'',
+    proposta: $('clientProposal')?.innerText||'',
+    nf: $('nfCode')?.innerText||''
+  };
+}
+function setClientPayload(p){
+  if(!p) return;
+  $('clientCompany').innerText = p.nome||'';
+  $('clientCnpj').innerText = p.cnpj||'';
+  $('clientAddress').innerText = p.endereco||'';
+  $('clientAC').innerText = p.contato||'';
+  $('clientEmailAC').innerText = p.email||'';
+  $('clientProposal').innerText = p.proposta||'';
+  $('nfCode').innerText = p.nf||'';
+  syncClientTitle();
+}
+function saveClient(){
+  const payload = getClientPayload();
+  if(!payload.nome.trim()) return;
+  const list = loadClients();
+  const i = list.findIndex(x => (x.nome||'').trim().toLowerCase() === payload.nome.trim().toLowerCase());
+  if(i>=0) list[i]=payload; else list.unshift(payload);
+  saveClients(list);
+  refreshClientSelect();
+}
+function loadClient(){
+  const idx = parseInt($('clientSelect').value || '-1', 10);
+  const list = loadClients();
+  if(idx>=0 && list[idx]) setClientPayload(list[idx]);
+}
+function deleteClient(){
+  const idx = parseInt($('clientSelect').value || '-1', 10);
+  const list = loadClients();
+  if(idx>=0){ list.splice(idx,1); saveClients(list); refreshClientSelect(); }
+}
+function syncClientTitle(){
+  const name = ($('clientCompany')?.innerText||'').trim();
+  const el = $('respClientTitle');
+  if(el) el.innerText = name || 'Cliente';
+}
+$('clientCompany')?.addEventListener('input', syncClientTitle);
+
+/* ===== escopo ===== */
+const MAX_ROWS = 50;
+let svcRows = 10;
+function buildServiceRows(){
+  const c = $('servicesRows'); c.innerHTML='';
+  for(let i=1;i<=svcRows;i++){
+    const row = document.createElement('div');
+    row.className='serviceRow';
+    row.innerHTML = `<span class="svcNo">${i}.</span><span class="lineField" contenteditable="true" id="svc${i}"></span>`;
+    c.appendChild(row);
+  }
+  $('svcRowCount').innerText = `${svcRows} / ${MAX_ROWS} linhas`;
+}
+function addServiceRow(){ if(svcRows>=MAX_ROWS) return; svcRows++; buildServiceRows(); scheduleAutoSave(); }
+function removeServiceRow(){ if(svcRows<=1) return; svcRows--; buildServiceRows(); scheduleAutoSave(); }
+function trimEmptyScope(){
+  const values = [];
+  for(let i=1;i<=svcRows;i++){
+    const el = $(`svc${i}`);
+    if(el){
+      const t = (el.innerText||'').replace(/\u00A0/g,' ').trim();
+      if(t) values.push(t);
+    }
+  }
+  svcRows = Math.max(values.length, 1);
+  buildServiceRows();
+  values.forEach((t, idx)=>{ const el=$(`svc${idx+1}`); if(el) el.innerText=t; });
+  scheduleAutoSave();
+}
+buildServiceRows();
+
+/* ===== materiais ===== */
+let matRows = 6;
+function buildMatRows(){
+  const c=$('materiaisBlock'); c.innerHTML='';
+  for(let i=1;i<=matRows;i++){
+    const s=document.createElement('span');
+    s.className='lineField'; s.contentEditable='true'; s.id=`mat${i}`;
+    c.appendChild(s);
+  }
+  $('matRowCount').innerText = `${matRows} / ${MAX_ROWS} linhas`;
+}
+function addMatRow(){ if(matRows>=MAX_ROWS) return; matRows++; buildMatRows(); scheduleAutoSave(); }
+function removeMatRow(){ if(matRows<=1) return; matRows--; buildMatRows(); scheduleAutoSave(); }
+buildMatRows();
+
+/* ===== observações ===== */
+let obsRows = 3;
+function makeSpan(id, text){
+  const s=document.createElement('span');
+  s.className='lineField'; s.contentEditable='true'; s.id=id;
+  if(text) s.innerText=text;
+  return s;
+}
+function buildObsRows(){
+  const c=$('obsRows'); c.innerHTML='';
+  for(let i=1;i<=obsRows;i++) c.appendChild(makeSpan(`obs${i}`, ''));
+  $('obsRowCount').innerText = `${obsRows} / ${MAX_ROWS} linhas`;
+}
+function addObsRow(){ if(obsRows>=MAX_ROWS) return; obsRows++; buildObsRows(); scheduleAutoSave(); }
+function removeObsRow(){ if(obsRows<=1) return; obsRows--; buildObsRows(); scheduleAutoSave(); }
+buildObsRows();
+function toggleObs(){
+  const checked=$('showObs').checked;
+  $('obsBlock').classList.toggle('obs-hidden', !checked);
+  $('obsControls').classList.toggle('obs-hidden', !checked);
+  scheduleAutoSave();
+}
+
+/* ===== responsabilidades ===== */
+let respMRows=3, respCRows=3;
+const RESP_M_DEFAULTS=[
+  'Disponibilizar equipe qualificada e supervisionada para execução.',
+  'Executar conforme o escopo aprovado, as normas aplicáveis e os requisitos de segurança.',
+  'Emitir registro / relatório fotográfico quando aplicável.'
+];
+const RESP_C_DEFAULTS=[
+  'Disponibilizar acesso, liberações e condições de segurança do local.',
+  'Fornecer informações técnicas necessárias e aprovar etapas.',
+  'Disponibilizar infraestrutura e apoio quando aplicável.'
+];
+function buildRespMRows(){
+  const c=$('respMRows'); c.innerHTML='';
+  for(let i=1;i<=respMRows;i++) c.appendChild(makeSpan(`respM${i}`, RESP_M_DEFAULTS[i-1]||''));
+  $('respMCount').innerText = `${respMRows} / ${MAX_ROWS} linhas`;
+}
+function buildRespCRows(){
+  const c=$('respCRows'); c.innerHTML='';
+  for(let i=1;i<=respCRows;i++) c.appendChild(makeSpan(`respC${i}`, RESP_C_DEFAULTS[i-1]||''));
+  $('respCCount').innerText = `${respCRows} / ${MAX_ROWS} linhas`;
+}
+function addRespRow(side){
+  if(side==='M'){ if(respMRows>=MAX_ROWS) return; respMRows++; buildRespMRows(); }
+  else{ if(respCRows>=MAX_ROWS) return; respCRows++; buildRespCRows(); }
+  scheduleAutoSave();
+}
+function removeRespRow(side){
+  if(side==='M'){ if(respMRows<=1) return; respMRows--; buildRespMRows(); }
+  else{ if(respCRows<=1) return; respCRows--; buildRespCRows(); }
+  scheduleAutoSave();
+}
+buildRespMRows(); buildRespCRows();
+
+/* ===== condições ===== */
+let condRows=3;
+const COND_DEFAULTS=[
+  'Este orçamento tem validade de 15 (quinze) dias corridos a partir da data de emissão.',
+  'Os valores apresentados são válidos para as condições e o escopo descritos neste documento.',
+  'Quaisquer serviços adicionais não previstos neste orçamento serão objeto de proposta complementar.'
+];
+function buildCondRows(){
+  const c=$('condRows'); c.innerHTML='';
+  for(let i=1;i<=condRows;i++) c.appendChild(makeSpan(`cond${i}`, COND_DEFAULTS[i-1]||''));
+  $('condRowCount').innerText = `${condRows} / ${MAX_ROWS} linhas`;
+}
+function addCondRow(){ if(condRows>=MAX_ROWS) return; condRows++; buildCondRows(); scheduleAutoSave(); }
+function removeCondRow(){ if(condRows<=1) return; condRows--; buildCondRows(); scheduleAutoSave(); }
+buildCondRows();
+
+/* ===== extenso + total ===== */
+const unidades=['','um','dois','três','quatro','cinco','seis','sete','oito','nove','dez','onze','doze','treze','quatorze','quinze','dezesseis','dezessete','dezoito','dezenove'];
+const dezenas=['','','vinte','trinta','quarenta','cinquenta','sessenta','setenta','oitenta','noventa'];
+const centenas=['','cem','duzentos','trezentos','quatrocentos','quinhentos','seiscentos','setecentos','oitocentos','novecentos'];
+function numToWords(n){
+  n=Math.round(n); if(n===0) return 'zero'; if(n<0) return 'menos '+numToWords(-n);
+  let p=[];
+  if(n>=1000000){ const m=Math.floor(n/1000000); p.push(numToWords(m)+(m===1?' milhão':' milhões')); n%=1000000; }
+  if(n>=1000){ const k=Math.floor(n/1000); p.push(k===1?'mil':numToWords(k)+' mil'); n%=1000; }
+  if(n>=100){ const c=Math.floor(n/100); p.push(n%100===0?(c===1?'cem':centenas[c]):centenas[c]); n%=100; }
+  if(n>=20){ const d=Math.floor(n/10); p.push(dezenas[d]); n%=10; }
+  if(n>0) p.push(unidades[n]);
+  return p.join(' e ');
+}
+function valorExtenso(str){
+  const clean=str.replace(/R\$\s*/g,'').replace(/\./g,'').replace(',','.').trim();
+  const val=parseFloat(clean); if(isNaN(val)) return '';
+  const i=Math.floor(val); const c=Math.round((val-i)*100);
+  let r=numToWords(i)+(i===1?' real':' reais');
+  if(c>0) r+=' e '+numToWords(c)+(c===1?' centavo':' centavos');
+  return r.charAt(0).toUpperCase()+r.slice(1);
+}
+let __fmt=false;
+function formatBRL(raw){
+  const d=String(raw||'').replace(/\D/g,''); if(!d) return 'R$ 0,00';
+  const v=parseInt(d,10)/100;
+  return 'R$ '+v.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+}
+function caretEnd(el){
+  const r=document.createRange(); r.selectNodeContents(el); r.collapse(false);
+  const s=window.getSelection(); s.removeAllRanges(); s.addRange(r);
+}
+$('totalValue').addEventListener('input', function(){
+  if(__fmt) return; __fmt=true;
+  const f=formatBRL(this.innerText); this.innerText=f; caretEnd(this);
+  onTotalManualEdit(f);
+  if($('autoExtenso').checked) $('totalExtenso').innerText = valorExtenso(f);
+  updatePaymentValores(); scheduleAutoSave();
+  __fmt=false;
+});
+$('totalValue').addEventListener('blur', function(){
+  const f=formatBRL(this.innerText); this.innerText=f;
+  onTotalManualEdit(f);
+  if($('autoExtenso').checked) $('totalExtenso').innerText = valorExtenso(f);
+  updatePaymentValores(); scheduleAutoSave();
+});
+function onAutoExtensoChange(){
+  if($('autoExtenso').checked) $('totalExtenso').innerText = valorExtenso($('totalValue').innerText);
+  scheduleAutoSave();
+}
+
+/* ===== pagamento ===== */
+const extensoMap={5:'cinco',10:'dez',15:'quinze',20:'vinte',25:'vinte e cinco',30:'trinta',35:'trinta e cinco',40:'quarenta',45:'quarenta e cinco',50:'cinquenta',55:'cinquenta e cinco',60:'sessenta',65:'sessenta e cinco',70:'setenta',75:'setenta e cinco',80:'oitenta',85:'oitenta e cinco',90:'noventa',95:'noventa e cinco',100:'cem'};
+function pctExtenso(n){ return extensoMap[n]||numToWords(n); }
+function recalcPayment(){
+  const entry=parseInt($('entryPct').value||'0',10)||0;
+  const exit=parseInt($('exitPct').value||'0',10)||0;
+  $('paymentLine').innerText = `Condições de pagamento: Entrada de ${entry}% (${pctExtenso(entry)} por cento) na aprovação • Saldo de ${exit}% (${pctExtenso(exit)} por cento) na conclusão.`;
+  updatePaymentValores(); scheduleAutoSave();
+}
+function updatePaymentValores(){
+  const totalRaw=$('totalValue').innerText.replace(/[^\d,]/g,'').replace(',','.');
+  const total=parseFloat(totalRaw);
+  const entry=parseInt($('entryPct').value||'0',10)||0;
+  const exit=parseInt($('exitPct').value||'0',10)||0;
+  const el=$('paymentValores'); if(!el) return;
+
+  if(!isNaN(total) && total>0){
+    const entryVal=total*entry/100;
+    const exitVal=total*exit/100;
+    const fmt=v=>'R$ '+v.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+    const entryFmt=fmt(entryVal), exitFmt=fmt(exitVal);
+    el.innerHTML =
+      `<div><strong>Entrada (${entry}%):</strong> ${entryFmt} <em>(${valorExtenso(entryFmt)})</em></div>`+
+      `<div style="margin-top:4px"><strong>Saldo (${exit}%):</strong> ${exitFmt} <em>(${valorExtenso(exitFmt)})</em></div>`;
+  }else{
+    el.innerHTML = '<em style="color:#9ca3af;font-size:11.5px">Preencha o valor total para calcular os valores de entrada e saldo.</em>';
+  }
+}
+
+/* ===== foto representante ===== */
+function loadAssinFoto(input){
+  const file=input.files[0]; if(!file) return;
+  const r=new FileReader();
+  r.onload=e=>{
+    $('assinFotoImg').src=e.target.result;
+    $('assinFotoImg').style.display='block';
+    $('assinFotoPh').style.display='none';
+    scheduleAutoSave();
+  };
+  r.readAsDataURL(file);
+}
+function clearAssinFoto(){
+  $('assinFotoImg').src='';
+  $('assinFotoImg').style.display='none';
+  $('assinFotoPh').style.display='';
+  $('assinFotoFile').value='';
+  scheduleAutoSave();
+}
+
+/* ===== anexo ===== */
+let anexoImages=[];
+function updateAnexoCounter(){
+  const el=$('anexoImgCount'); if(el) el.innerText = `${anexoImages.length} / 10 imagens`;
+}
+$('anexoFile').addEventListener('change', function(){
+  const files=Array.from(this.files||[]);
+  if(!files.length) return;
+  const allowed = files.slice(0, Math.max(0, 10-anexoImages.length));
+  allowed.forEach(file=>{
+    const r=new FileReader();
+    r.onload=e=>{ anexoImages.push(e.target.result); renderAnexos(); scheduleAutoSave(); };
+    r.readAsDataURL(file);
+  });
+  this.value='';
+});
+function renderAnexos(){
+  const box=$('anexoPreviewBox'), ph=$('anexoPh');
+  if(!box) return;
+  box.querySelectorAll('.anexoThumb').forEach(n=>n.remove());
+  if(!anexoImages.length){ if(ph) ph.style.display='flex'; updateAnexoCounter(); return; }
+  if(ph) ph.style.display='none';
+  anexoImages.forEach((src, idx)=>{
+    const wrap=document.createElement('div'); wrap.className='anexoThumb';
+    const img=document.createElement('img'); img.src=src; img.alt='Anexo';
+    const btn=document.createElement('button'); btn.className='removeThumb no-print'; btn.type='button'; btn.innerText='×';
+    btn.onclick=()=>{ anexoImages.splice(idx,1); renderAnexos(); scheduleAutoSave(); };
+    wrap.appendChild(img); wrap.appendChild(btn); box.appendChild(wrap);
+  });
+  updateAnexoCounter();
+}
+function clearAnexo(){
+  anexoImages=[]; const ph=$('anexoPh'); if(ph) ph.style.display='flex';
+  const box=$('anexoPreviewBox'); if(box) box.querySelectorAll('.anexoThumb').forEach(n=>n.remove());
+  $('anexoFile').value=''; updateAnexoCounter(); scheduleAutoSave();
+}
+function toggleAnexoImg(){
+  const show=$('showAnexoImg').checked;
+  $('anexoArea').classList.toggle('no-img', !show);
+  scheduleAutoSave();
+}
+
+/* ===== linhas anexo ===== */
+let anexoDescRows=1, anexoObsRows=1;
+function buildAnexoDescRows(){
+  const c=$('anexoDescRows'); c.innerHTML='';
+  for(let i=1;i<=anexoDescRows;i++){
+    const s=document.createElement('span'); s.className='lineField'; s.contentEditable='true'; s.id=`anexoDesc${i}`;
+    if(i===1) s.innerText='Descrição técnica do serviço / escopo.'; c.appendChild(s);
+  }
+  $('anexoDescCount').innerText=`${anexoDescRows} linha(s)`;
+}
+function addAnexoDescRow(){ if(anexoDescRows>=20) return; anexoDescRows++; buildAnexoDescRows(); scheduleAutoSave(); }
+function removeAnexoDescRow(){ if(anexoDescRows<=1) return; anexoDescRows--; buildAnexoDescRows(); scheduleAutoSave(); }
+buildAnexoDescRows();
+
+function buildAnexoObsRows(){
+  const c=$('anexoObsRows'); c.innerHTML='';
+  for(let i=1;i<=anexoObsRows;i++){
+    const s=document.createElement('span'); s.className='lineField'; s.contentEditable='true'; s.id=`anexoObs${i}`;
+    if(i===1) s.innerText='Condições específicas, premissas e informações complementares.'; c.appendChild(s);
+  }
+  $('anexoObsCount').innerText=`${anexoObsRows} linha(s)`;
+}
+function addAnexoObsRow(){ if(anexoObsRows>=20) return; anexoObsRows++; buildAnexoObsRows(); scheduleAutoSave(); }
+function removeAnexoObsRow(){ if(anexoObsRows<=1) return; anexoObsRows--; buildAnexoObsRows(); scheduleAutoSave(); }
+buildAnexoObsRows();
+
+/* ===== imprimir ===== */
+function printSafe(){ window.print(); }
+
+/* ===== JSON/CSV/reset/autosave ===== */
+function getFields(){
+  const data={};
+  document.querySelectorAll('[contenteditable="true"]').forEach(el=>{ if(el.id) data[el.id]=el.innerHTML; });
+  data['_totalValue']=$('totalValue').innerText;
+  data['_entryPct']=$('entryPct').value;
+  data['_exitPct']=$('exitPct').value;
+  data['_autoExtenso']=$('autoExtenso').checked;
+  data['_svcRows']=svcRows; data['_matRows']=matRows; data['_obsRows']=obsRows;
+  data['_respMRows']=respMRows; data['_respCRows']=respCRows; data['_condRows']=condRows;
+  data['_showObs']=$('showObs').checked; data['_prazoDias']=$('prazoDias').value;
+  data['_anexoDescRows']=anexoDescRows; data['_anexoObsRows']=anexoObsRows;
+  data['_anexoImages']=anexoImages; data['_showAnexoImg']=$('showAnexoImg').checked;
+  data['_logo']= localStorage.getItem('maxtec_logo') || DEFAULT_LOGO;
+  data['_readonly']= localStorage.getItem('maxtec_readonly') || '0';
+  data['_budget']= $('topBudget')?.innerText || '';
+  data['_date']= $('topDate')?.innerText || '';
+  return data;
+}
+function setFields(data){
+  if(data['_svcRows']){ svcRows=data['_svcRows']; buildServiceRows(); }
+  if(data['_matRows']){ matRows=data['_matRows']; buildMatRows(); }
+  if(data['_obsRows']){ obsRows=data['_obsRows']; buildObsRows(); }
+  if(data['_respMRows']){ respMRows=data['_respMRows']; buildRespMRows(); }
+  if(data['_respCRows']){ respCRows=data['_respCRows']; buildRespCRows(); }
+  if(data['_condRows']){ condRows=data['_condRows']; buildCondRows(); }
+  if(data['_anexoDescRows']){ anexoDescRows=data['_anexoDescRows']; buildAnexoDescRows(); }
+  if(data['_anexoObsRows']){ anexoObsRows=data['_anexoObsRows']; buildAnexoObsRows(); }
+  if(data['_prazoDias']){ $('prazoDias').value=data['_prazoDias']; updatePrazo(); }
+  document.querySelectorAll('[contenteditable="true"]').forEach(el=>{ if(el.id && data[el.id]!=null) el.innerHTML=data[el.id]; });
+  if(data['_entryPct']!=null) $('entryPct').value=data['_entryPct'];
+  if(data['_exitPct']!=null) $('exitPct').value=data['_exitPct'];
+  if(data['_autoExtenso']!=null) $('autoExtenso').checked=data['_autoExtenso'];
+  if(data['_totalValue']) $('totalValue').innerText=data['_totalValue'];
+  if(data['_showObs']!=null){ $('showObs').checked=data['_showObs']; toggleObs(); }
+  if(data['_showAnexoImg']!=null){ $('showAnexoImg').checked=data['_showAnexoImg']; toggleAnexoImg(); }
+  if(Array.isArray(data['_anexoImages'])){ anexoImages=data['_anexoImages']; renderAnexos(); } else renderAnexos();
+  if(data['_logo']) setLogo(data['_logo']);
+  if(data['_date']) { $('topDate').innerText = data['_date']; }
+  if(data['_budget']) { $('topBudget').innerText = data['_budget']; }
+  syncHeader(); syncClientTitle();
+  if($('autoExtenso').checked) $('totalExtenso').innerText = valorExtenso($('totalValue').innerText);
+  updatePaymentValores(); updateAnexoCounter();
+}
+function exportJSON(){
+  const json = JSON.stringify(getFields(), null, 2);
+  const blob = new Blob([json], {type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'orcamento_backup.json';
+  a.click();
+  showToast('✅ Backup JSON salvo!');
+}
+$('importFile').addEventListener('change', function(){
+  const file=this.files[0]; if(!file) return;
+  const r=new FileReader();
+  r.onload=e=>{
+    try{ setFields(JSON.parse(e.target.result)); showToast('✅ Dados importados com sucesso!'); }
+    catch(err){ showToast('❌ Erro ao importar o arquivo JSON.', 3500); }
+  };
+  r.readAsText(file);
+  this.value='';
+});
+function exportCSV(){
+  const rows=[['Campo','Valor']];
+  document.querySelectorAll('[contenteditable="true"]').forEach(el=>{ if(el.id) rows.push([el.id, el.innerText.replace(/\n/g,' ')]); });
+  rows.push(['totalValue',$('totalValue').innerText]);
+  const csv = rows.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n');
+  const blob=new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='orcamento.csv'; a.click();
+  showToast('✅ CSV exportado!');
+}
+function resetAll(){
+  if(!confirm('Deseja limpar todos os dados do orçamento?')) return;
+  document.querySelectorAll('[contenteditable="true"]').forEach(el=>{ el.innerHTML=''; });
+  clearAnexo();
+  $('entryPct').value=30; $('exitPct').value=70;
+  $('autoExtenso').checked=true;
+  $('showObs').checked=false;
+  $('prazoDias').value=10; updatePrazo(); toggleObs();
+  svcRows=10; matRows=6; obsRows=3; respMRows=3; respCRows=3; condRows=3; anexoDescRows=1; anexoObsRows=1;
+  buildServiceRows(); buildMatRows(); buildObsRows(); buildRespMRows(); buildRespCRows(); buildCondRows(); buildAnexoDescRows(); buildAnexoObsRows();
+  $('totalValue').innerText='R$ 0,00'; $('totalExtenso').innerText='';
+  recalcPayment();
+  try{ localStorage.removeItem('orcamento_maxtec_autosave'); }catch(e){}
+  showToast('🗑️ Orçamento limpo');
+  updateProgress();
+}
+
+/* autosave */
+let __saveTimer=null;
+function autoSaveNow(){
+  try{
+    localStorage.setItem('orcamento_maxtec_autosave', JSON.stringify(getFields()));
+    const ind=$('autoSaveIndicator');
+    if(ind){ ind.innerText='✓ Salvo'; ind.style.color='#166534'; }
+  }catch(e){
+    const ind=$('autoSaveIndicator');
+    if(ind){ ind.innerText='⚠ Erro ao salvar'; ind.style.color='#b91c1c'; }
+  }
+}
+function scheduleAutoSave(){
+  const ind=$('autoSaveIndicator');
+  if(ind){ ind.innerText='... salvando'; ind.style.color='#6b7280'; }
+  clearTimeout(__saveTimer); __saveTimer=setTimeout(autoSaveNow,600);
+}
+document.addEventListener('input', (e)=>{
+  if(e.target && (e.target.closest('[contenteditable="true"]') || e.target.id==='totalValue')){
+    scheduleAutoSave();
+    updateProgress();
+  }
+});
+(function autoRestore(){
+  try{
+    const saved=localStorage.getItem('orcamento_maxtec_autosave');
+    if(saved) setFields(JSON.parse(saved));
+  }catch(e){}
+})();
+
+/* ===== Dados fixos do representante ===== */
+function toggleRepPanel(){
+  const p=$('repPanel');
+  const visible=p.style.display==='block';
+  // fecha outros painéis
+  $('clientPanel').style.display='none';
+  $('historyPanel').style.display='none';
+  p.style.display=visible?'none':'block';
+  if(!visible) loadRepData();
+}
+function loadRepData(){
+  const d=JSON.parse(localStorage.getItem('maxtec_rep')||'{}');
+  if(d.nome)  $('repNomeInput').value=d.nome;
+  if(d.cargo) $('repCargoInput').value=d.cargo;
+  if(d.tel)   $('repTelInput').value=d.tel;
+  if(d.email) $('repEmailInput').value=d.email;
+  if(d.site)  $('repSiteInput').value=d.site;
+}
+function saveRepData(){
+  const d={
+    nome:  $('repNomeInput').value.trim()||'Nome do Representante',
+    cargo: $('repCargoInput').value.trim()||'Representante de Vendas',
+    tel:   $('repTelInput').value.trim()||'(12) 99790-5966',
+    email: $('repEmailInput').value.trim()||'contato@maxteceng.com.br',
+    site:  $('repSiteInput').value.trim()||'www.maxteceng.com.br',
+  };
+  localStorage.setItem('maxtec_rep', JSON.stringify(d));
+  applyRepData(d);
+  $('repPanel').style.display='none';
+  showToast('✅ Dados do representante salvos');
+}
+function applyRepData(d){
+  if(!d) return;
+  if($('assinNome'))     $('assinNome').innerText     = d.nome  || 'Nome do Representante';
+  if($('assinCargo'))    $('assinCargo').innerText    = d.cargo || 'Representante de Vendas';
+  if($('assinTelefone')) $('assinTelefone').innerText = d.tel   || '(12) 99790-5966';
+  if($('assinEmail'))    $('assinEmail').innerText    = d.email || 'contato@maxteceng.com.br';
+  if($('assinSite'))     $('assinSite').innerText     = d.site  || 'www.maxteceng.com.br';
+}
+function initRepData(){
+  const d=JSON.parse(localStorage.getItem('maxtec_rep')||'{}');
+  applyRepData(d);
+}
+
+/* ===== QR Code (canvas simples com URL da empresa) ===== */
+function drawQR(){
+  const canvas=$('qrCanvas'); if(!canvas) return;
+  const ctx=canvas.getContext('2d');
+  const size=80;
+  // QR simplificado: matriz gerada via URL da API pública (sem dependência externa, usamos padrão xor)
+  // Renderiza um placeholder visual estilizado com a inicial
+  ctx.clearRect(0,0,size,size);
+  ctx.fillStyle='#fff'; ctx.fillRect(0,0,size,size);
+  // Borda do QR
+  ctx.strokeStyle='#1f2a7a'; ctx.lineWidth=2;
+  ctx.strokeRect(2,2,size-4,size-4);
+  // Cantos (finder patterns)
+  function corner(x,y){
+    ctx.fillStyle='#1f2a7a';
+    ctx.fillRect(x,y,18,18);
+    ctx.fillStyle='#fff';
+    ctx.fillRect(x+3,y+3,12,12);
+    ctx.fillStyle='#1f2a7a';
+    ctx.fillRect(x+6,y+6,6,6);
+  }
+  corner(6,6); corner(56,6); corner(6,56);
+  // Dados simulados (padrão visual)
+  ctx.fillStyle='#1f2a7a';
+  const pts=[[30,6],[36,6],[42,6],[30,12],[42,12],[30,18],[36,18],[42,18],
+             [56,30],[62,30],[56,36],[56,42],[62,42],[56,48],
+             [6,30],[12,30],[18,30],[6,36],[18,36],[6,42],[12,48],
+             [30,30],[36,36],[42,30],[30,42],[42,42],[36,48],[30,54],[42,54],[36,60],[30,66],[42,66]];
+  pts.forEach(([px,py])=>{ ctx.fillRect(px,py,6,6); });
+  // texto central discreto
+  ctx.fillStyle='rgba(31,42,122,.18)';
+  ctx.font='bold 8px sans-serif';
+  ctx.textAlign='center';
+  ctx.fillText('MAXTEC',40,44);
+}
+
+/* ===== Status do orçamento ===== */
+const STATUS_CONFIG={
+  elaboracao:{label:'EM ELABORAÇÃO',icon:'📝',cls:'status-elaboracao'},
+  enviado:   {label:'ENVIADO AO CLIENTE',icon:'📤',cls:'status-enviado'},
+  aprovado:  {label:'APROVADO',icon:'✅',cls:'status-aprovado'},
+  revisao:   {label:'EM REVISÃO',icon:'🔄',cls:'status-revisao'},
+  cancelado: {label:'CANCELADO',icon:'❌',cls:'status-cancelado'},
+};
+function updateStatus(){
+  const val=$('statusSelect').value;
+  const cfg=STATUS_CONFIG[val]||STATUS_CONFIG.elaboracao;
+  const badge=$('statusBadge');
+  badge.className='';
+  badge.style='display:inline-flex;align-items:center;gap:8px;padding:8px 16px;border-radius:999px;font-weight:950;font-size:13px;letter-spacing:.04em;border:2px solid';
+  badge.classList.add(cfg.cls);
+  $('statusBadgeIcon').innerText=cfg.icon;
+  $('statusBadgeText').innerText=cfg.label;
+  scheduleAutoSave();
+}
+
+/* ===== Desconto ===== */
+let _subtotalBruto = 0;
+function applyDiscount(){
+  const pct=parseFloat($('discountPct').value||'0')||0;
+  if(_subtotalBruto<=0){
+    showToast('⚠ Digite primeiro o valor total bruto no campo acima', 3000);
+    return;
+  }
+  const discount=_subtotalBruto*(pct/100);
+  const net=_subtotalBruto-discount;
+  const fmt=v=>'R$ '+v.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+  $('totalValue').innerText=fmt(net);
+  if($('autoExtenso').checked) $('totalExtenso').innerText=valorExtenso(fmt(net));
+  if(pct>0){
+    $('discountAmt').innerText=`− ${fmt(discount)} (desconto aplicado)`;
+  } else {
+    $('discountAmt').innerText='';
+  }
+  updatePaymentValores(); scheduleAutoSave();
+}
+// Quando o totalValue muda manualmente, atualiza o subtotal bruto
+function onTotalManualEdit(val){
+  const clean=val.replace(/[^\d,]/g,'').replace(',','.');
+  const num=parseFloat(clean)||0;
+  if(num>0){
+    _subtotalBruto=num;
+    $('subtotalDisplay').innerText='R$ '+num.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+  }
+}
+
+/* ===== Validação de CNPJ ===== */
+function validarCNPJ(cnpj){
+  cnpj=cnpj.replace(/\D/g,'');
+  if(cnpj.length!==14||/^(\d)\1+$/.test(cnpj)) return false;
+  let sum=0, r;
+  for(let i=0;i<12;i++) sum+=parseInt(cnpj[i])*(i<4?5-i:13-i);
+  r=sum%11; if((r<2?0:11-r)!==parseInt(cnpj[12])) return false;
+  sum=0;
+  for(let i=0;i<13;i++) sum+=parseInt(cnpj[i])*(i<5?6-i:14-i);
+  r=sum%11; return (r<2?0:11-r)===parseInt(cnpj[13]);
+}
+function setupCnpjValidation(){
+  const el=$('clientCnpj'); if(!el) return;
+  el.addEventListener('blur',()=>{
+    const raw=(el.innerText||'').trim();
+    if(!raw){ el.classList.remove('cnpj-ok','cnpj-err'); return; }
+    const ok=validarCNPJ(raw);
+    el.classList.toggle('cnpj-ok',ok);
+    el.classList.toggle('cnpj-err',!ok);
+    if(!ok) showToast('⚠ CNPJ inválido — verifique os dígitos', 3500);
+  });
+  el.addEventListener('focus',()=>el.classList.remove('cnpj-ok','cnpj-err'));
+}
+
+/* ===== Histórico de versões ===== */
+const MAX_VERSIONS=10;
+function loadVersions(){ try{ return JSON.parse(localStorage.getItem('maxtec_versions')||'[]'); }catch(e){ return []; } }
+function saveVersions(v){ try{ localStorage.setItem('maxtec_versions',JSON.stringify(v)); }catch(e){} }
+function saveVersion(label){
+  const versions=loadVersions();
+  const ts=new Date().toLocaleString('pt-BR');
+  const snapshot=JSON.stringify(getFields());
+  const lbl=label||`v${versions.length+1} — ${ts}`;
+  versions.unshift({label:lbl, time:ts, data:snapshot});
+  if(versions.length>MAX_VERSIONS) versions.pop();
+  saveVersions(versions);
+  renderHistory();
+  showToast('✅ Versão salva: '+lbl);
+}
+function renderHistory(){
+  const list=$('historyList'); if(!list) return;
+  const versions=loadVersions();
+  if(!versions.length){ list.innerHTML='<em style="color:#9ca3af;font-size:12px">Nenhuma versão salva ainda.</em>'; return; }
+  list.innerHTML=versions.map((v,i)=>`
+    <div class="hItem">
+      <div>
+        <div class="hLabel">${v.label}</div>
+        <div class="hTime">${v.time}</div>
+      </div>
+      <div style="display:flex;gap:6px">
+        <button class="btn gray" type="button" style="padding:4px 8px;font-size:11px" onclick="restoreVersion(${i})">Restaurar</button>
+        <button class="btn danger" type="button" style="padding:4px 8px;font-size:11px" onclick="deleteVersion(${i})">✕</button>
+      </div>
+    </div>`).join('');
+}
+function restoreVersion(i){
+  const versions=loadVersions();
+  if(!versions[i]) return;
+  if(!confirm('Restaurar esta versão? Os dados atuais serão substituídos.')) return;
+  try{ setFields(JSON.parse(versions[i].data)); showToast('↩ Versão restaurada'); }
+  catch(e){ showToast('❌ Erro ao restaurar versão', 3000); }
+}
+function deleteVersion(i){
+  const versions=loadVersions();
+  versions.splice(i,1); saveVersions(versions); renderHistory();
+}
+function toggleHistory(){
+  const p=$('historyPanel');
+  const visible=p.style.display==='block';
+  p.style.display=visible?'none':'block';
+  if(!visible){ renderHistory(); $('clientPanel').style.display='none'; $('repPanel').style.display='none'; }
+}
+
+/* ===== Busca de campos ===== */
+let _finderMatches=[], _finderIdx=0;
+function openFieldFinder(){
+  const f=$('fieldFinder');
+  f.style.display='flex';
+  $('fieldFinderInput').value='';
+  $('fieldFinderInput').focus();
+  _finderMatches=[]; _finderIdx=0;
+  $('fieldFinderCount').innerText='';
+}
+function closeFieldFinder(){
+  $('fieldFinder').style.display='none';
+  document.querySelectorAll('.field-highlight').forEach(el=>el.classList.remove('field-highlight'));
+}
+function runFieldFinder(q){
+  document.querySelectorAll('.field-highlight').forEach(el=>el.classList.remove('field-highlight'));
+  if(!q.trim()){ $('fieldFinderCount').innerText=''; _finderMatches=[]; return; }
+  const qLow=q.toLowerCase();
+  _finderMatches=[];
+  document.querySelectorAll('[contenteditable="true"]').forEach(el=>{
+    if((el.innerText||'').toLowerCase().includes(qLow)) _finderMatches.push(el);
+  });
+  _finderIdx=0;
+  $('fieldFinderCount').innerText=_finderMatches.length?`${_finderMatches.length} resultado(s)`:'Nenhum resultado';
+  if(_finderMatches.length){
+    _finderMatches.forEach(el=>el.classList.add('field-highlight'));
+    _finderMatches[0].scrollIntoView({behavior:'smooth',block:'center'});
+  }
+}
+
+/* ===== atalhos de teclado ===== */
+document.addEventListener('keydown', e=>{
+  if(e.ctrlKey || e.metaKey){
+    if(e.key==='p'){ e.preventDefault(); printSafe(); }
+    if(e.key==='s'){ e.preventDefault(); if(typeof _orcAtualId!=='undefined' && _orcAtualId) salvarAlteracoes(); else salvarOrcamento(); }
+    if(e.key==='f'){ e.preventDefault(); openFieldFinder(); }
+    if(e.key==='z'){ /* reservado para futuro undo nativo */ }
+  }
+  if(e.key==='Escape'){ closeFieldFinder(); if(typeof fecharModalNome==='function') fecharModalNome(); if(typeof fecharPastaPanel==='function') fecharPastaPanel(); }
+});
+
+/* ===== Painel Limpar Vazios ===== */
+let _printHideEmpty = false;
+
+function openCleanPanel(){
+  // fecha outros painéis
+  $('clientPanel').style.display='none';
+  $('historyPanel').style.display='none';
+  $('repPanel').style.display='none';
+  const p=$('cleanPanel');
+  const visible = p.style.display==='block';
+  p.style.display = visible ? 'none' : 'block';
+  if(!visible) refreshCleanStats();
+}
+function closeCleanPanel(){
+  $('cleanPanel').style.display='none';
+}
+
+function refreshCleanStats(){
+  // Campos editáveis vazios
+  const allFields = document.querySelectorAll('[contenteditable="true"]');
+  let emptyFields = 0;
+  allFields.forEach(el=>{
+    if(!(el.innerText||'').replace(/\u00A0/g,' ').trim()) emptyFields++;
+  });
+
+  // Linhas do escopo vazias
+  let emptyScopeRows = 0;
+  for(let i=1;i<=svcRows;i++){
+    const el=$(`svc${i}`);
+    if(el && !(el.innerText||'').trim()) emptyScopeRows++;
+  }
+
+  // Linhas de materiais vazias
+  let emptyMatRows = 0;
+  for(let i=1;i<=matRows;i++){
+    const el=$(`mat${i}`);
+    if(el && !(el.innerText||'').trim()) emptyMatRows++;
+  }
+
+  // Linhas de observações vazias
+  let emptyObsRows = 0;
+  for(let i=1;i<=obsRows;i++){
+    const el=$(`obs${i}`);
+    if(el && !(el.innerText||'').trim()) emptyObsRows++;
+  }
+
+  // sectionTitles sem conteúdo no bloco seguinte
+  let emptySections = 0;
+  document.querySelectorAll('.sectionTitle').forEach(title=>{
+    let next = title.nextElementSibling;
+    while(next && (next.classList.contains('rowControls') || next.classList.contains('no-print'))) next = next.nextElementSibling;
+    if(next){
+      const fields = next.querySelectorAll('[contenteditable="true"]');
+      if(fields.length>0){
+        const allEmpty = Array.from(fields).every(f=>!(f.innerText||'').trim());
+        if(allEmpty) emptySections++;
+      }
+    }
+  });
+
+  const html = `
+    <div class="cpRow">
+      <span>Campos editáveis vazios</span>
+      <span class="cpCount ${emptyFields>0?'has-empty':''}">${emptyFields} vazio${emptyFields!==1?'s':''} / ${allFields.length} total</span>
+    </div>
+    <div class="cpRow">
+      <span>Linhas do Escopo vazias</span>
+      <span class="cpCount ${emptyScopeRows>0?'has-empty':''}">${emptyScopeRows} de ${svcRows}</span>
+    </div>
+    <div class="cpRow">
+      <span>Linhas de Materiais vazias</span>
+      <span class="cpCount ${emptyMatRows>0?'has-empty':''}">${emptyMatRows} de ${matRows}</span>
+    </div>
+    <div class="cpRow">
+      <span>Linhas de Observações vazias</span>
+      <span class="cpCount ${emptyObsRows>0?'has-empty':''}">${emptyObsRows} de ${obsRows}</span>
+    </div>
+    <div class="cpRow">
+      <span>Seções completamente vazias</span>
+      <span class="cpCount ${emptySections>0?'has-empty':''}">${emptySections} seção${emptySections!==1?'ões':''}</span>
+    </div>
+  `;
+  $('cleanStats').innerHTML = html;
+
+  // atualiza estado do botão
+  const btn=$('btnHideEmpty');
+  if(_printHideEmpty){
+    btn.innerText='✅ Vazios ocultos na Impressão';
+    btn.classList.add('active');
+    btn.style.background='#166534';
+  } else {
+    btn.innerText='🖨 Ocultar Vazios na Impressão';
+    btn.classList.remove('active');
+    btn.style.background='#1d4ed8';
+  }
+}
+
+function togglePrintHideEmpty(){
+  _printHideEmpty = !_printHideEmpty;
+  document.body.classList.toggle('print-hide-empty', _printHideEmpty);
+  // marca seções vazias para o CSS de print poder ocultá-las
+  markEmptySections(_printHideEmpty);
+  refreshCleanStats();
+  showToast(_printHideEmpty
+    ? '🖨 Campos vazios serão ocultos na impressão'
+    : '✏️ Campos vazios visíveis na impressão novamente');
+}
+
+function markEmptySections(mark){
+  document.querySelectorAll('.sectionTitle').forEach(title=>{
+    let next = title.nextElementSibling;
+    while(next && (next.classList.contains('rowControls') || next.classList.contains('no-print'))) next = next.nextElementSibling;
+    if(next){
+      const fields = next.querySelectorAll('[contenteditable="true"]');
+      if(fields.length>0){
+        const allEmpty = Array.from(fields).every(f=>!(f.innerText||'').trim());
+        if(mark && allEmpty){
+          title.classList.add('section-empty-print');
+          next.classList.add('section-empty-print');
+        } else {
+          title.classList.remove('section-empty-print');
+          next.classList.remove('section-empty-print');
+        }
+      }
+    }
+  });
+}
+
+function trimAllEmpty(){
+  // Remove linhas vazias do escopo
+  trimEmptyScope();
+  // Materiais
+  const matVals=[];
+  for(let i=1;i<=matRows;i++){
+    const el=$(`mat${i}`);
+    if(el){ const t=(el.innerText||'').replace(/\u00A0/g,' ').trim(); if(t) matVals.push(t); }
+  }
+  matRows=Math.max(matVals.length,1); buildMatRows();
+  matVals.forEach((t,i)=>{ const el=$(`mat${i+1}`); if(el) el.innerText=t; });
+  // Observações
+  const obsVals=[];
+  for(let i=1;i<=obsRows;i++){
+    const el=$(`obs${i}`);
+    if(el){ const t=(el.innerText||'').replace(/\u00A0/g,' ').trim(); if(t) obsVals.push(t); }
+  }
+  obsRows=Math.max(obsVals.length,1); buildObsRows();
+  obsVals.forEach((t,i)=>{ const el=$(`obs${i+1}`); if(el) el.innerText=t; });
+  scheduleAutoSave();
+  refreshCleanStats();
+  showToast('✂ Linhas vazias removidas!');
+}
+
+/* ===================================================
+   PASTA ORÇAMENTOS MAXTEC — Sistema de arquivos
+   =================================================== */
+const PASTA_KEY = 'maxtec_pasta_orcamentos';
+let _orcAtualId = null; // ID do orçamento aberto (null = novo)
+
+function getPasta(){
+  try{ return JSON.parse(localStorage.getItem(PASTA_KEY)||'[]'); }catch(e){ return []; }
+}
+function setPasta(lista){
+  try{ localStorage.setItem(PASTA_KEY, JSON.stringify(lista)); }catch(e){}
+}
+
+/* Gera nome automático com base no cliente e número */
+function _nomeAutoOrcamento(){
+  const cliente = ($('clientCompany')||{}).innerText||'';
+  const num     = ($('topBudget')||{}).innerText||'';
+  const data    = ($('topDate')||{}).innerText||new Date().toLocaleDateString('pt-BR');
+  if(cliente.trim()) return `${cliente.trim()} — ${num||data}`;
+  return `Orçamento ${num||data}`;
+}
+
+/* ===== Abrir modal de salvar ===== */
+function salvarOrcamento(){
+  // Fecha painéis
+  _fecharTodosPaineis();
+  const input = $('nomeOrcInput');
+  input.value = _nomeAutoOrcamento();
+  $('modalNomeOrc').style.display='flex';
+  setTimeout(()=>{ input.select(); input.focus(); }, 80);
+}
+
+function fecharModalNome(){
+  $('modalNomeOrc').style.display='none';
+}
+
+function confirmarSalvar(){
+  const nome = ($('nomeOrcInput').value||'').trim();
+  if(!nome){ showToast('⚠ Informe um nome para o orçamento', 2500); return; }
+
+  const lista = getPasta();
+  const ts    = new Date().toLocaleString('pt-BR');
+  const snapshot = JSON.stringify(getFields());
+
+  if(_orcAtualId){
+    // Já existe — atualiza
+    const idx = lista.findIndex(o=>o.id===_orcAtualId);
+    if(idx>=0){
+      lista[idx].nome = nome;
+      lista[idx].atualizado = ts;
+      lista[idx].data = snapshot;
+      setPasta(lista);
+      fecharModalNome();
+      showToast('✅ Alterações salvas: '+nome);
+      _atualizarBtnSalvarAlteracoes();
+      renderPastaLista();
+      return;
+    }
+  }
+
+  // Novo orçamento
+  const id = 'orc_'+Date.now()+'_'+Math.random().toString(36).slice(2,7);
+  lista.unshift({ id, nome, criado: ts, atualizado: ts, data: snapshot });
+  setPasta(lista);
+  _orcAtualId = id;
+  fecharModalNome();
+  showToast('✅ Salvo em ORÇAMENTOS MAXTEC: '+nome);
+  _atualizarBtnSalvarAlteracoes();
+  renderPastaLista();
+}
+
+/* ===== Salvar alterações (sem abrir modal) ===== */
+function salvarAlteracoes(){
+  if(!_orcAtualId){ salvarOrcamento(); return; }
+  const lista = getPasta();
+  const idx   = lista.findIndex(o=>o.id===_orcAtualId);
+  if(idx<0){ salvarOrcamento(); return; }
+  lista[idx].atualizado = new Date().toLocaleString('pt-BR');
+  lista[idx].data       = JSON.stringify(getFields());
+  setPasta(lista);
+  showToast('✅ Alterações salvas!');
+  renderPastaLista();
+}
+
+function _atualizarBtnSalvarAlteracoes(){
+  const btn = $('btnSalvarAlteracoes');
+  if(!btn) return;
+  btn.style.display = _orcAtualId ? 'block' : 'none';
+}
+
+/* ===== Abrir pasta ===== */
+function abrirPastaOrcamentos(){
+  _fecharTodosPaineis();
+  const p = $('pastaPanel');
+  p.style.display = 'flex';
+  p.style.flexDirection = 'column';
+  $('pastaBusca').value = '';
+  renderPastaLista();
+}
+function fecharPastaPanel(){
+  $('pastaPanel').style.display = 'none';
+}
+
+/* ===== Renderizar lista ===== */
+function renderPastaLista(filtro){
+  const lista  = getPasta();
+  const div    = $('pastaLista');
+  const vazia  = $('pastaVazia');
+  $('pastaContagem').innerText = lista.length + ' orçamento(s) salvo(s)';
+
+  let mostrar = lista;
+  if(filtro && filtro.trim()){
+    const q = filtro.toLowerCase();
+    mostrar = lista.filter(o=>o.nome.toLowerCase().includes(q));
+  }
+
+  if(!mostrar.length){
+    vazia.style.display = 'block';
+    div.querySelectorAll('.orcItem').forEach(n=>n.remove());
+    return;
+  }
+  vazia.style.display = 'none';
+  div.querySelectorAll('.orcItem').forEach(n=>n.remove());
+
+  mostrar.forEach(orc=>{
+    const item = document.createElement('div');
+    item.className = 'orcItem';
+    const isAtivo = orc.id === _orcAtualId;
+    item.style.cssText=`
+      border:2px solid ${isAtivo?'#1f2a7a':'#e5e7eb'};
+      border-radius:12px;padding:10px 12px;margin-bottom:8px;
+      background:${isAtivo?'#eff6ff':'#fff'};
+      display:flex;align-items:center;gap:10px;
+    `;
+    item.innerHTML=`
+      <div style="flex:1;min-width:0">
+        <div style="font-weight:900;font-size:13px;color:#111827;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
+          ${isAtivo?'<span style="color:#1f2a7a;font-size:10px;font-weight:900;text-transform:uppercase;letter-spacing:.04em;margin-right:6px;background:#dbeafe;padding:2px 6px;border-radius:99px">ABERTO</span>':''}
+          ${_esc(orc.nome)}
+        </div>
+        <div style="font-size:11px;color:#9ca3af;font-weight:700;margin-top:2px">
+          Criado: ${orc.criado} &nbsp;·&nbsp; Atualizado: ${orc.atualizado}
+        </div>
+      </div>
+      <div style="display:flex;gap:6px;flex-shrink:0">
+        <button class="btn" type="button" style="background:#1f2a7a;padding:5px 9px;font-size:11px" onclick="abrirOrcamento('${orc.id}')">Abrir</button>
+        <button class="btn gray" type="button" style="padding:5px 9px;font-size:11px" onclick="renomearOrcamento('${orc.id}')">✏️</button>
+        <button class="btn danger" type="button" style="padding:5px 9px;font-size:11px" onclick="excluirOrcamento('${orc.id}')">✕</button>
+      </div>
+    `;
+    div.appendChild(item);
+  });
+}
+
+function filtrarOrcamentos(q){ renderPastaLista(q); }
+
+function _esc(str){ return String(str).replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+/* ===== Abrir orçamento da pasta ===== */
+function abrirOrcamento(id){
+  const lista = getPasta();
+  const orc   = lista.find(o=>o.id===id);
+  if(!orc){ showToast('❌ Orçamento não encontrado', 2500); return; }
+  if(!confirm(`Abrir "${orc.nome}"?\n\nOs dados atuais serão substituídos.`)) return;
+  try{
+    setFields(JSON.parse(orc.data));
+    _orcAtualId = id;
+    _atualizarBtnSalvarAlteracoes();
+    fecharPastaPanel();
+    showToast('📂 Aberto: '+orc.nome);
+  }catch(e){ showToast('❌ Erro ao abrir orçamento', 2500); }
+}
+
+/* ===== Renomear ===== */
+function renomearOrcamento(id){
+  const lista = getPasta();
+  const idx   = lista.findIndex(o=>o.id===id);
+  if(idx<0) return;
+  const novoNome = prompt('Novo nome para o orçamento:', lista[idx].nome);
+  if(!novoNome || !novoNome.trim()) return;
+  lista[idx].nome = novoNome.trim();
+  lista[idx].atualizado = new Date().toLocaleString('pt-BR');
+  setPasta(lista);
+  renderPastaLista($('pastaBusca').value);
+  showToast('✏️ Renomeado para: '+novoNome.trim());
+}
+
+/* ===== Excluir ===== */
+function excluirOrcamento(id){
+  const lista  = getPasta();
+  const orc    = lista.find(o=>o.id===id);
+  if(!orc) return;
+  if(!confirm(`Excluir "${orc.nome}"?\n\nEssa ação não pode ser desfeita.`)) return;
+  const nova = lista.filter(o=>o.id!==id);
+  setPasta(nova);
+  if(_orcAtualId===id){ _orcAtualId=null; _atualizarBtnSalvarAlteracoes(); }
+  renderPastaLista($('pastaBusca').value);
+  showToast('🗑 Excluído: '+orc.nome);
+}
+
+function _fecharTodosPaineis(){
+  ['clientPanel','historyPanel','repPanel','cleanPanel','pastaPanel',
+   'margemPanel','waPanel'].forEach(id=>{
+    const el=$$(id); if(el) el.style.display='none';
+  });
+  const dash=$('dashboardPanel'); if(dash) dash.classList.remove('open');
+  const tpl=$('templatesPanel'); if(tpl) tpl.classList.remove('open');
+}
+function $$(id){ return document.getElementById(id); }
+
+/* =====================================================
+   NUMERAÇÃO INTELIGENTE POR ANO
+   ===================================================== */
+function gerarNumeroOrcamentoInteligente(){
+  const ano = new Date().getFullYear();
+  const chaveSeq = `orc_seq_${ano}`;
+  let seq = parseInt(localStorage.getItem(chaveSeq) || '1', 10);
+  if(!seq || seq < 1) seq = 1;
+  const cod = `ORC-${ano}-${String(seq).padStart(3,'0')}`;
+  ['topBudget','topBudget2','topBudget3'].forEach(id=>{ if($(id)) $(id).innerText = cod; });
+  localStorage.setItem(chaveSeq, String(seq+1));
+  return cod;
+}
+
+/* =====================================================
+   GERAÇÃO DE PDF via html2canvas + jsPDF
+   ===================================================== */
+async function gerarPDF(){
+  const { jsPDF } = window.jspdf;
+  if(!jsPDF){ showToast('❌ Biblioteca PDF não carregou. Tente Imprimir.', 3000); return; }
+
+  showToast('⏳ Gerando PDF, aguarde...', 8000);
+
+  // esconde toolbar e painéis temporariamente
+  const actions = $('actions');
+  const noPrintEls = document.querySelectorAll('.no-print');
+  actions.style.display='none';
+  noPrintEls.forEach(el=>{ el._pdfdisplay=el.style.display; el.style.display='none'; });
+
+  try{
+    const sheets = document.querySelectorAll('.sheet');
+    const pdf = new jsPDF('p','mm','a4');
+    const W=210, H=297;
+
+    for(let i=0;i<sheets.length;i++){
+      const canvas = await html2canvas(sheets[i],{
+        scale:2, useCORS:true, backgroundColor:'#ffffff',
+        logging:false, allowTaint:true
+      });
+      const imgData = canvas.toDataURL('image/jpeg',0.92);
+      if(i>0) pdf.addPage();
+      pdf.addImage(imgData,'JPEG',0,0,W,H);
+    }
+
+    const cliente = ($('clientCompany')?.innerText||'orcamento').trim().replace(/[^a-zA-Z0-9À-ú\s]/g,'').replace(/\s+/g,'_');
+    const num = ($('topBudget')?.innerText||'ORC').replace(/[^a-zA-Z0-9-]/g,'');
+    pdf.save(`${num}_${cliente}.pdf`);
+    showToast('✅ PDF gerado com sucesso!');
+  }catch(err){
+    console.error(err);
+    showToast('❌ Erro ao gerar PDF. Use Imprimir como alternativa.', 4000);
+  }finally{
+    actions.style.display='';
+    noPrintEls.forEach(el=>{ el.style.display = el._pdfdisplay||''; delete el._pdfdisplay; });
+  }
+}
+
+/* =====================================================
+   DASHBOARD
+   ===================================================== */
+function abrirDashboard(){
+  _fecharTodosPaineis();
+  renderDashboard();
+  $('dashboardPanel').classList.add('open');
+}
+function fecharDashboard(){
+  $('dashboardPanel').classList.remove('open');
+}
+
+function _statusLabel(s){ return {elaboracao:'Em elaboração',enviado:'Enviado',aprovado:'Aprovado',revisao:'Em revisão',cancelado:'Cancelado'}[s]||s; }
+function _statusColor(s){ return {elaboracao:'#1d4ed8',enviado:'#854d0e',aprovado:'#166534',revisao:'#9a3412',cancelado:'#991b1b'}[s]||'#6b7280'; }
+function _statusBg(s){ return {elaboracao:'#eff6ff',enviado:'#fefce8',aprovado:'#f0fdf4',revisao:'#fff7ed',cancelado:'#fef2f2'}[s]||'#f9fafb'; }
+
+function _parseMoeda(str){
+  if(!str) return 0;
+  const clean = String(str).replace(/[^\d,]/g,'').replace(',','.');
+  return parseFloat(clean)||0;
+}
+
+function renderDashboard(){
+  const lista = getPasta();
+
+  // enrich with status and value from stored data
+  const orcamentos = lista.map(o=>{
+    let status='elaboracao', valor=0, data='';
+    try{
+      const d=JSON.parse(o.data||'{}');
+      status = d['_status']||'elaboracao';
+      valor  = _parseMoeda(d['totalValue']||d['_totalValue']||'0');
+      data   = d['_date']||'';
+    }catch(e){}
+    return {...o, status, valor, data};
+  });
+
+  const total = orcamentos.length;
+  const totalValor = orcamentos.reduce((s,o)=>s+o.valor,0);
+  const aprovados  = orcamentos.filter(o=>o.status==='aprovado');
+  const valorAprov = aprovados.reduce((s,o)=>s+o.valor,0);
+  const taxa = total>0 ? Math.round(aprovados.length/total*100) : 0;
+  const ticketMedio = aprovados.length>0 ? valorAprov/aprovados.length : 0;
+  const fmt = v=>'R$ '+v.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+
+  $('dashCards').innerHTML=`
+    <div class="dash-card blue"><div class="dc-val">${total}</div><div class="dc-lbl">Total de Orçamentos</div><div class="dc-sub">${fmt(totalValor)} em proposta</div></div>
+    <div class="dash-card green"><div class="dc-val">${aprovados.length}</div><div class="dc-lbl">Aprovados</div><div class="dc-sub">${fmt(valorAprov)} convertido</div></div>
+    <div class="dash-card yellow"><div class="dc-val">${taxa}%</div><div class="dc-lbl">Taxa de Conversão</div><div class="dc-sub">aprovados / total</div></div>
+    <div class="dash-card"><div class="dc-val">${fmt(ticketMedio)}</div><div class="dc-lbl">Ticket Médio</div><div class="dc-sub">média dos aprovados</div></div>
+  `;
+
+  // pipeline
+  const statuses=['elaboracao','enviado','aprovado','revisao','cancelado'];
+  const pipeClass=['pipe-elab','pipe-env','pipe-aprov','pipe-rev','pipe-canc'];
+  $('dashPipeline').innerHTML = statuses.map((s,i)=>{
+    const items = orcamentos.filter(o=>o.status===s);
+    const val   = items.reduce((x,o)=>x+o.valor,0);
+    return `<div class="dash-pipe-col">
+      <h4 class="${pipeClass[i]}">${_statusLabel(s)}</h4>
+      <div class="dp-count ${pipeClass[i]}">${items.length}</div>
+      <div class="dp-val">${fmt(val)}</div>
+    </div>`;
+  }).join('');
+
+  // tabela
+  const recentes = [...orcamentos].slice(0,15);
+  if(!recentes.length){
+    $('dashTabela').innerHTML='<div style="color:#9ca3af;font-size:12px;font-weight:700;padding:10px 0">Nenhum orçamento salvo ainda.</div>';
+    return;
+  }
+  $('dashTabela').innerHTML=`<table class="dash-table">
+    <thead><tr><th>Nome</th><th>Valor</th><th>Status</th><th>Atualizado</th><th></th></tr></thead>
+    <tbody>${recentes.map(o=>`
+      <tr>
+        <td style="font-weight:800;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${_esc(o.nome)}</td>
+        <td>${o.valor>0?fmt(o.valor):'—'}</td>
+        <td><span class="dash-badge" style="background:${_statusBg(o.status)};color:${_statusColor(o.status)}">${_statusLabel(o.status)}</span></td>
+        <td style="white-space:nowrap">${o.atualizado}</td>
+        <td><button class="btn" type="button" style="background:#1f2a7a;padding:4px 8px;font-size:11px" onclick="abrirOrcamentoDash('${o.id}')">Abrir</button></td>
+      </tr>`).join('')}
+    </tbody>
+  </table>`;
+}
+
+function abrirOrcamentoDash(id){
+  fecharDashboard();
+  abrirOrcamento(id);
+}
+
+/* =====================================================
+   TEMPLATES
+   ===================================================== */
+const TEMPLATES_KEY = 'maxtec_templates';
+const TEMPLATES_BUILTIN = [
+  {
+    id:'tpl_eletrica', nome:'Instalação Elétrica', icon:'⚡',
+    desc:'Instalação de quadros, fiação, tomadas e iluminação conforme ABNT NBR 5410.',
+    escopo:[
+      'Instalação de quadro de distribuição elétrica com disjuntores adequados às cargas.',
+      'Passagem de eletrodutos e cabeamento elétrico conforme projeto aprovado.',
+      'Instalação de tomadas, interruptores e pontos de iluminação.',
+      'Aterramento e proteção contra surtos (DPS) conforme ABNT NBR 5410.',
+      'Testes e comissionamento de toda a instalação.',
+      'Fornecimento de ART (Anotação de Responsabilidade Técnica).',
+    ],
+    condicoes:[
+      'Início das atividades condicionado à aprovação formal deste orçamento.',
+      'Fornecimento de energia disponível no local durante a execução.',
+      'Os materiais não listados no escopo são de responsabilidade do cliente.',
+    ]
+  },
+  {
+    id:'tpl_hidraulica', nome:'Instalação Hidráulica', icon:'💧',
+    desc:'Instalação de tubulações, conexões e pontos de água e esgoto.',
+    escopo:[
+      'Instalação de tubulações de água fria e quente conforme projeto.',
+      'Execução de pontos hidráulicos (pias, vasos, chuveiros, máquinas).',
+      'Instalação de registros, válvulas e conexões.',
+      'Teste de estanqueidade em toda a instalação.',
+      'Ramal de esgoto e conexão à rede existente.',
+      'Fornecimento de ART (Anotação de Responsabilidade Técnica).',
+    ],
+    condicoes:[
+      'Acesso livre às paredes e pisos para execução das aberturas.',
+      'Materiais de acabamento (revestimento) não incluídos neste escopo.',
+      'Prazo não inclui períodos de cura de argamassa.',
+    ]
+  },
+  {
+    id:'tpl_vistoria', nome:'Vistoria / Laudo Técnico', icon:'🔍',
+    desc:'Inspeção técnica, vistoria predial e emissão de laudo de engenharia.',
+    escopo:[
+      'Vistoria técnica completa das instalações elétricas e/ou hidráulicas.',
+      'Análise de conformidade com normas técnicas aplicáveis.',
+      'Registro fotográfico detalhado de todos os pontos inspecionados.',
+      'Elaboração de laudo técnico com diagnóstico e recomendações.',
+      'Emissão de ART referente ao laudo técnico.',
+    ],
+    condicoes:[
+      'Acesso a todas as áreas do imóvel durante a vistoria.',
+      'Desligamento de cargas quando necessário para medições.',
+      'Laudo entregue em até 5 dias úteis após a vistoria.',
+    ]
+  },
+  {
+    id:'tpl_projeto', nome:'Projeto de Engenharia', icon:'📐',
+    desc:'Elaboração de projeto elétrico, hidráulico ou estrutural com memória de cálculo.',
+    escopo:[
+      'Levantamento técnico e visita ao local para coleta de dados.',
+      'Elaboração do projeto executivo com plantas, cortes e detalhes.',
+      'Memória de cálculo e dimensionamento dos sistemas.',
+      'Especificação técnica de materiais e equipamentos.',
+      'Compatibilização com outros projetos existentes.',
+      'Entrega em formato digital (DWG + PDF) e 01 cópia impressa.',
+      'Fornecimento de ART (Anotação de Responsabilidade Técnica).',
+    ],
+    condicoes:[
+      'Prazo de elaboração: conforme cronograma a ser definido em contrato.',
+      'Eventuais alterações de escopo serão objeto de aditivo.',
+      'Projetos de terceiros fornecidos pelo cliente para compatibilização.',
+    ]
+  },
+];
+
+function getTemplates(){
+  try{ return JSON.parse(localStorage.getItem(TEMPLATES_KEY)||'[]'); }catch(e){ return []; }
+}
+function setTemplates(t){ localStorage.setItem(TEMPLATES_KEY, JSON.stringify(t)); }
+
+function abrirTemplates(){
+  _fecharTodosPaineis();
+  renderTemplates();
+  $('templatesPanel').classList.add('open');
+}
+function fecharTemplates(){
+  $('templatesPanel').classList.remove('open');
+}
+
+function renderTemplates(){
+  const custom = getTemplates();
+  const todos  = [...TEMPLATES_BUILTIN, ...custom];
+  $('tplGrid').innerHTML = todos.map(t=>`
+    <div class="tpl-card" onclick="aplicarTemplate('${t.id}')">
+      <div class="tpl-icon">${t.icon||'📄'}</div>
+      <h4>${_esc(t.nome)}</h4>
+      <p>${_esc(t.desc||'')}</p>
+      ${custom.find(c=>c.id===t.id)?`<button class="btn danger" type="button" onclick="event.stopPropagation();excluirTemplate('${t.id}')" style="margin-top:8px;font-size:11px;padding:4px 8px">Excluir</button>`:''}
+    </div>
+  `).join('');
+}
+
+function aplicarTemplate(id){
+  const todos = [...TEMPLATES_BUILTIN, ...getTemplates()];
+  const tpl   = todos.find(t=>t.id===id);
+  if(!tpl) return;
+  if(!confirm(`Aplicar template "${tpl.nome}"?\n\nO escopo e condições atuais serão substituídos.`)) return;
+
+  // Preenche o escopo
+  if(tpl.escopo && tpl.escopo.length){
+    svcRows = tpl.escopo.length;
+    buildServiceRows();
+    tpl.escopo.forEach((linha, i)=>{
+      const el = $(`svc${i+1}`);
+      if(el) el.innerText = linha;
+    });
+  }
+  // Preenche condições gerais
+  if(tpl.condicoes && tpl.condicoes.length){
+    condRows = tpl.condicoes.length;
+    buildCondRows();
+    tpl.condicoes.forEach((linha, i)=>{
+      const el = $(`cond${i+1}`);
+      if(el) el.innerText = linha;
+    });
+  }
+  scheduleAutoSave();
+  fecharTemplates();
+  showToast(`✅ Template "${tpl.nome}" aplicado!`);
+}
+
+function salvarTemplate(){
+  const nome = ($('tplNomeInput').value||'').trim();
+  if(!nome){ showToast('⚠ Informe um nome para o template', 2500); return; }
+
+  const escopoVals=[];
+  for(let i=1;i<=svcRows;i++){
+    const el=$(`svc${i}`); if(el){ const t=(el.innerText||'').trim(); if(t) escopoVals.push(t); }
+  }
+  const condVals=[];
+  for(let i=1;i<=condRows;i++){
+    const el=$(`cond${i}`); if(el){ const t=(el.innerText||'').trim(); if(t) condVals.push(t); }
+  }
+
+  const custom = getTemplates();
+  const id = 'tpl_custom_'+Date.now();
+  custom.push({ id, nome, icon:'📄', desc:'Template personalizado', escopo:escopoVals, condicoes:condVals });
+  setTemplates(custom);
+  $('tplNomeInput').value='';
+  renderTemplates();
+  showToast(`✅ Template "${nome}" salvo!`);
+}
+
+function excluirTemplate(id){
+  let custom = getTemplates();
+  custom = custom.filter(t=>t.id!==id);
+  setTemplates(custom);
+  renderTemplates();
+  showToast('🗑 Template excluído');
+}
+
+/* =====================================================
+   MARGEM / CUSTO OCULTO
+   ===================================================== */
+function abrirMargem(){
+  _fecharTodosPaineis();
+  const p = $('margemPanel');
+  p.style.display='block';
+  const saved = localStorage.getItem('maxtec_margem_custo')||'';
+  $('margemCusto').value = saved;
+  calcMargem();
+}
+function fecharMargem(){ $('margemPanel').style.display='none'; }
+
+function calcMargem(){
+  const custo = parseFloat(($('margemCusto').value||'0').replace(',','.'))||0;
+  const vendaStr = $('totalValue')?.innerText||'0';
+  const venda = _parseMoeda(vendaStr);
+  const fmt = v=>'R$ '+v.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+  const lucro = venda - custo;
+  const pct   = venda>0 ? (lucro/venda*100) : 0;
+
+  $('mVenda').innerText  = venda>0 ? fmt(venda) : '—';
+  $('mCusto').innerText  = custo>0 ? fmt(custo) : '—';
+  $('mLucro').innerText  = venda>0 ? fmt(lucro) : '—';
+  $('mLucro').style.color = lucro>=0 ? '#166534' : '#b91c1c';
+  $('mPct').innerText    = venda>0 ? pct.toFixed(1)+'%' : '—';
+  $('mPct').style.color  = pct>=30 ? '#166534' : pct>=15 ? '#854d0e' : '#b91c1c';
+
+  const bar = $('mBar');
+  bar.style.width = Math.min(Math.max(pct,0),100)+'%';
+  bar.style.background = pct>=30 ? '#16a34a' : pct>=15 ? '#ca8a04' : '#dc2626';
+
+  localStorage.setItem('maxtec_margem_custo', $('margemCusto').value);
+}
+
+/* =====================================================
+   WHATSAPP / EMAIL
+   ===================================================== */
+function _msgWa(){
+  const cliente = ($('clientCompany')?.innerText||'').trim()||'Cliente';
+  const num     = ($('topBudget')?.innerText||'').trim();
+  const valor   = ($('totalValue')?.innerText||'').trim();
+  const prazo   = ($('prazoDias')?.value||'10');
+  return `Olá, ${cliente}! 👋\n\nSegue o orçamento *${num}* elaborado pela *Maxtec Soluções em Engenharia*.\n\n💰 Valor: *${valor}*\n⏱ Prazo de execução: *${prazo} dias*\n\nEstamos à disposição para quaisquer esclarecimentos.\n\n📞 (12) 99790-5966\n🌐 www.maxteceng.com.br\n\nAtenciosamente,\n*Maxtec Soluções em Engenharia LTDA*`;
+}
+
+function abrirWhatsApp(){
+  _fecharTodosPaineis();
+  const p=$('waPanel'); p.style.display='block';
+  const saved=localStorage.getItem('maxtec_wa_tel')||'';
+  $('waTelefone').value=saved;
+  atualizarPreviewWa();
+}
+function fecharWa(){ $('waPanel').style.display='none'; }
+
+function atualizarPreviewWa(){
+  $('waPreview').innerText = _msgWa();
+  localStorage.setItem('maxtec_wa_tel', $('waTelefone').value);
+}
+
+function _sanitizeTel(t){
+  return t.replace(/\D/g,'');
+}
+
+function enviarWhatsApp(){
+  const tel = _sanitizeTel($('waTelefone').value||'');
+  const msg = encodeURIComponent(_msgWa());
+  const url = tel ? `https://wa.me/55${tel}?text=${msg}` : `https://wa.me/?text=${msg}`;
+  window.open(url,'_blank');
+}
+
+function enviarEmail(){
+  const cliente = ($('clientCompany')?.innerText||'').trim();
+  const email   = ($('clientEmailAC')?.innerText||'').trim();
+  const num     = ($('topBudget')?.innerText||'').trim();
+  const assunto = encodeURIComponent(`Orçamento ${num} — Maxtec Soluções em Engenharia`);
+  const corpo   = encodeURIComponent(_msgWa());
+  window.open(`mailto:${email}?subject=${assunto}&body=${corpo}`,'_blank');
+}
+
+function copiarMensagem(){
+  const msg = _msgWa();
+  if(navigator.clipboard){ navigator.clipboard.writeText(msg).then(()=>showToast('📋 Mensagem copiada!')); }
+  else{ const ta=document.createElement('textarea'); ta.value=msg; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); showToast('📋 Mensagem copiada!'); }
+}
+
+/* =====================================================
+   ASSINATURA DIGITAL
+   ===================================================== */
+let _assinDrawing=false, _assinCtx=null, _assinHasMark=false;
+
+function abrirAssinatura(){
+  $('assinaturaModal').classList.add('open');
+  const canvas=$('assinaturaCanvas');
+  _assinCtx=canvas.getContext('2d');
+  _assinCtx.strokeStyle='#1f2a7a';
+  _assinCtx.lineWidth=2.5;
+  _assinCtx.lineCap='round';
+  _assinCtx.lineJoin='round';
+  _assinHasMark=false;
+
+  // Mouse events
+  canvas.onmousedown=e=>{ _assinDrawing=true; _assinCtx.beginPath(); const r=canvas.getBoundingClientRect(); _assinCtx.moveTo((e.clientX-r.left)*(canvas.width/r.width),(e.clientY-r.top)*(canvas.height/r.height)); };
+  canvas.onmousemove=e=>{ if(!_assinDrawing) return; _assinHasMark=true; const r=canvas.getBoundingClientRect(); _assinCtx.lineTo((e.clientX-r.left)*(canvas.width/r.width),(e.clientY-r.top)*(canvas.height/r.height)); _assinCtx.stroke(); };
+  canvas.onmouseup=()=>{ _assinDrawing=false; };
+  canvas.onmouseleave=()=>{ _assinDrawing=false; };
+
+  // Touch events
+  canvas.ontouchstart=e=>{ e.preventDefault(); _assinDrawing=true; _assinCtx.beginPath(); const r=canvas.getBoundingClientRect(); const t=e.touches[0]; _assinCtx.moveTo((t.clientX-r.left)*(canvas.width/r.width),(t.clientY-r.top)*(canvas.height/r.height)); };
+  canvas.ontouchmove=e=>{ e.preventDefault(); if(!_assinDrawing) return; _assinHasMark=true; const r=canvas.getBoundingClientRect(); const t=e.touches[0]; _assinCtx.lineTo((t.clientX-r.left)*(canvas.width/r.width),(t.clientY-r.top)*(canvas.height/r.height)); _assinCtx.stroke(); };
+  canvas.ontouchend=()=>{ _assinDrawing=false; };
+
+  // mostra preview se já existe
+  const existing=localStorage.getItem('maxtec_assinatura');
+  if(existing){
+    const wrap=$('assinPreviewWrap'); wrap.style.display='block';
+    $('assinPreviewImg').src=existing;
+  }
+}
+
+function fecharAssinatura(){
+  $('assinaturaModal').classList.remove('open');
+}
+
+function limparAssinatura(){
+  const canvas=$('assinaturaCanvas');
+  _assinCtx.clearRect(0,0,canvas.width,canvas.height);
+  _assinHasMark=false;
+  canvas.classList.remove('signed');
+}
+
+function confirmarAssinatura(){
+  if(!_assinHasMark){ showToast('⚠ Faça a assinatura antes de confirmar', 2500); return; }
+  const canvas=$('assinaturaCanvas');
+  const dataURL=canvas.toDataURL('image/png');
+  localStorage.setItem('maxtec_assinatura',dataURL);
+
+  const ts=new Date().toLocaleString('pt-BR');
+  localStorage.setItem('maxtec_assinatura_ts',ts);
+
+  // mostra no documento
+  const disp=$('assinaturaDisplay');
+  disp.style.display='block';
+  $('assinaturaImgDoc').src=dataURL;
+  $('assinaturaDataDoc').innerText=`Assinado em: ${ts}`;
+
+  // preview no modal
+  const wrap=$('assinPreviewWrap'); wrap.style.display='block';
+  $('assinPreviewImg').src=dataURL;
+  canvas.classList.add('signed');
+
+  scheduleAutoSave();
+  showToast('✅ Assinatura confirmada!');
+  setTimeout(fecharAssinatura, 800);
+}
+
+function removerAssinatura(){
+  localStorage.removeItem('maxtec_assinatura');
+  localStorage.removeItem('maxtec_assinatura_ts');
+  $('assinaturaDisplay').style.display='none';
+  $('assinaturaImgDoc').src='';
+  $('assinPreviewWrap').style.display='none';
+  limparAssinatura();
+  scheduleAutoSave();
+  showToast('🗑 Assinatura removida');
+}
+
+// restaura assinatura ao carregar
+(function restoreAssinatura(){
+  const sig=localStorage.getItem('maxtec_assinatura');
+  const ts =localStorage.getItem('maxtec_assinatura_ts');
+  if(sig){
+    const disp=$('assinaturaDisplay');
+    if(disp){ disp.style.display='block'; $('assinaturaImgDoc').src=sig; $('assinaturaDataDoc').innerText=`Assinado em: ${ts||''}`; }
+  }
+})();
+
+/* =====================================================
+   SALVA status no getFields / setFields
+   ===================================================== */
+// Patch getFields para incluir status e logo do cliente
+const _origGetFields = getFields;
+getFields = function(){
+  const d = _origGetFields();
+  d['_status']      = $('statusSelect')?.value||'elaboracao';
+  d['_clientLogo']  = localStorage.getItem('maxtec_client_logo')||'';
+  return d;
+};
+const _origSetFields = setFields;
+setFields = function(data){
+  _origSetFields(data);
+  if(data['_status'] && $('statusSelect')){
+    $('statusSelect').value = data['_status'];
+    updateStatus();
+  }
+  if(data['_clientLogo']) aplicarClientLogo(data['_clientLogo']);
+  else removerClienteLogo();
+};
+
+/* ===== helper já existente mas redefinido aqui para clareza ===== */
+function _fecharTodosPaineis_inner(){} // já declarado acima
+
+/* init */
+gerarNumeroOrcamentoInteligente();
+
+/* =====================================================
+   MOBILE / TOUCH ENHANCEMENTS
+   ===================================================== */
+(function initMobile(){
+  const isMobile = ()=> window.innerWidth <= 768;
+  const isIOS    = /iPad|iPhone|iPod/.test(navigator.userAgent);
+
+  /* iOS: fix 100vh bug with dvh fallback */
+  function setVH(){
+    const vh = window.innerHeight * 0.01;
+    document.documentElement.style.setProperty('--vh', `${vh}px`);
+  }
+  setVH();
+  window.addEventListener('resize', setVH);
+
+  /* iOS: prevent rubber-band scroll on fixed panels */
+  function preventRubber(el){
+    if(!el) return;
+    el.addEventListener('touchmove', e=>{
+      if(el.scrollHeight <= el.clientHeight) e.preventDefault();
+    }, {passive:false});
+  }
+  ['pastaPanel','dashboardPanel','templatesPanel',
+   'historyPanel','cleanPanel','margemPanel','waPanel'].forEach(id=>{
+    preventRubber(document.getElementById(id));
+  });
+
+  /* Swipe down to close full-screen panels on mobile */
+  function addSwipeClose(elId, closeFn){
+    const el = document.getElementById(elId);
+    if(!el) return;
+    let startY=0, startX=0;
+    el.addEventListener('touchstart', e=>{ startY=e.touches[0].clientY; startX=e.touches[0].clientX; },{passive:true});
+    el.addEventListener('touchend', e=>{
+      const dy=e.changedTouches[0].clientY - startY;
+      const dx=Math.abs(e.changedTouches[0].clientX - startX);
+      if(dy>80 && dx<50) closeFn();
+    },{passive:true});
+  }
+  addSwipeClose('pastaPanel',    fecharPastaPanel);
+  addSwipeClose('historyPanel',  ()=>{ const p=$('historyPanel'); if(p) p.style.display='none'; });
+  addSwipeClose('cleanPanel',    closeCleanPanel);
+  addSwipeClose('margemPanel',   fecharMargem);
+  addSwipeClose('waPanel',       fecharWa);
+  addSwipeClose('repPanel',      toggleRepPanel);
+
+  /* Swipe down to close full-overlay modals */
+  function addSwipeCloseModal(elId, closeFn){
+    const el=document.getElementById(elId);
+    if(!el) return;
+    let sy=0;
+    el.addEventListener('touchstart',e=>{ sy=e.touches[0].clientY; },{passive:true});
+    el.addEventListener('touchend',e=>{
+      const dy=e.changedTouches[0].clientY - sy;
+      if(dy>100) closeFn();
+    },{passive:true});
+  }
+  addSwipeCloseModal('dashboardPanel', fecharDashboard);
+  addSwipeCloseModal('templatesPanel', fecharTemplates);
+  addSwipeCloseModal('assinaturaModal',fecharAssinatura);
+
+  /* iOS: blur active element on tap outside keyboard area to dismiss keyboard */
+  if(isIOS){
+    document.addEventListener('touchend', e=>{
+      const tag = e.target.tagName;
+      if(!['INPUT','TEXTAREA','SELECT'].includes(tag) && !e.target.getAttribute('contenteditable')){
+        if(document.activeElement && document.activeElement !== document.body){
+          document.activeElement.blur();
+        }
+      }
+    }, {passive:true});
+  }
+
+  /* Android: handle back button to close open panels/modals */
+  if('navigation' in window || 'onpopstate' in window){
+    window.addEventListener('popstate', ()=>{
+      // close any open overlay
+      const overlays=[
+        {el:'dashboardPanel', fn:fecharDashboard},
+        {el:'templatesPanel', fn:fecharTemplates},
+        {el:'assinaturaModal',fn:fecharAssinatura},
+        {el:'pastaPanel',     fn:fecharPastaPanel},
+        {el:'modalNomeOrc',   fn:fecharModalNome},
+        {el:'margemPanel',    fn:fecharMargem},
+        {el:'waPanel',        fn:fecharWa},
+      ];
+      for(const o of overlays){
+        const el=document.getElementById(o.el);
+        if(el && (el.style.display==='flex'||el.style.display==='block'||el.classList.contains('open'))){
+          o.fn(); history.pushState(null,'',location.href); return;
+        }
+      }
+    });
+    history.pushState(null,'',location.href);
+  }
+
+  /* Touch: make contenteditable fields easier to focus on mobile */
+  if(isMobile()){
+    document.querySelectorAll('[contenteditable="true"]').forEach(el=>{
+      el.addEventListener('touchend', e=>{
+        e.stopPropagation();
+        setTimeout(()=>el.focus(),50);
+      },{passive:true});
+    });
+  }
+
+  /* Mobile: show a "drag handle" hint on panels */
+  if(isMobile()){
+    ['pastaPanel','historyPanel','cleanPanel','margemPanel','waPanel'].forEach(id=>{
+      const el=document.getElementById(id);
+      if(!el) return;
+      if(!el.querySelector('.mob-handle')){
+        const h=document.createElement('div');
+        h.className='mob-handle';
+        h.style.cssText='width:36px;height:4px;background:rgba(0,0,0,.15);border-radius:99px;margin:8px auto 0;pointer-events:none';
+        el.insertBefore(h,el.firstChild);
+      }
+    });
+  }
+
+})();
+setHoje();
+syncClientTitle();
+updatePrazo();
+renderAnexos();
+updateAnexoCounter();
+recalcPayment();
+updateProgress();
+updateStatus();
+setupCnpjValidation();
+drawQR();
+initRepData();
+_atualizarBtnSalvarAlteracoes();
+// salva versão inicial se não existir
+if(!loadVersions().length) setTimeout(()=>saveVersion('Versão inicial'), 1200);
+
+/* =====================================================
+   PWA — Service Worker + Install + Offline
+   ===================================================== */
+(function initPWA(){
+
+  /* ---------- 1. Registra Service Worker real ---------- */
+  let _swReg = null;
+  if('serviceWorker' in navigator){
+    navigator.serviceWorker.register('./sw.js', { scope: './' })
+      .then(reg => {
+        _swReg = reg;
+        reg.addEventListener('updatefound', () => {
+          const nw = reg.installing;
+          nw.addEventListener('statechange', () => {
+            if(nw.state === 'installed' && navigator.serviceWorker.controller){
+              document.getElementById('pwaUpdateBanner').classList.add('show');
+            }
+          });
+        });
+      })
+      .catch(err => console.warn('SW não registrado:', err));
+  }
+
+  window.pwaAtualizarApp = function(){
+    if(_swReg && _swReg.waiting) _swReg.waiting.postMessage('SKIP_WAITING');
+    window.location.reload();
+  };
+
+  /* ---------- 2. Install prompt Android/Chrome ---------- */
+  let _deferredPrompt = null;
+  window.addEventListener('beforeinstallprompt', e => {
+    e.preventDefault();
+    _deferredPrompt = e;
+    if(!window.matchMedia('(display-mode: standalone)').matches
+       && !localStorage.getItem('pwa_banner_dismissed')){
+      setTimeout(() => document.getElementById('pwaInstallBanner').classList.add('show'), 3000);
+    }
+  });
+
+  window.pwaInstalar = async function(){
+    if(!_deferredPrompt) return;
+    _deferredPrompt.prompt();
+    const { outcome } = await _deferredPrompt.userChoice;
+    if(outcome === 'accepted') showToast('✅ Maxtec ORC instalado!');
+    _deferredPrompt = null;
+    pwaFecharBanner();
+  };
+
+  window.pwaFecharBanner = function(){
+    document.getElementById('pwaInstallBanner').classList.remove('show');
+    localStorage.setItem('pwa_banner_dismissed', '1');
+  };
+
+  /* ---------- 3. iOS install hint ---------- */
+  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+  const isStandalone = window.matchMedia('(display-mode: standalone)').matches
+                    || window.navigator.standalone;
+  if(isIOS && !isStandalone && !localStorage.getItem('pwa_ios_dismissed')){
+    setTimeout(() => document.getElementById('iosInstallHint').classList.add('show'), 3500);
+  }
+
+  window.pwaFecharIosHint = function(){
+    document.getElementById('iosInstallHint').classList.remove('show');
+    localStorage.setItem('pwa_ios_dismissed', '1');
+  };
+
+  /* ---------- 4. Offline badge ---------- */
+  const badge = document.getElementById('offlineBadge');
+  function updateOnline(){
+    if(!navigator.onLine){
+      badge.classList.add('show');
+      showToast('⚠ Sem conexão — funcionando offline', 4000);
+    } else {
+      badge.classList.remove('show');
+    }
+  }
+  window.addEventListener('online',  updateOnline);
+  window.addEventListener('offline', updateOnline);
+  updateOnline();
+
+  /* ---------- 5. Splash screen ---------- */
+  const splash = document.getElementById('pwaSplash');
+  window.addEventListener('load', () => {
+    setTimeout(() => {
+      splash.classList.add('hide');
+      setTimeout(() => splash.style.display = 'none', 520);
+    }, 1400);
+  });
+
+  /* ---------- 6. Wake Lock ---------- */
+  if('wakeLock' in navigator){
+    let _wl = null;
+    const req = async () => { try{ _wl = await navigator.wakeLock.request('screen'); }catch(e){} };
+    document.addEventListener('visibilitychange', () => {
+      if(document.visibilityState === 'visible') req();
+    });
+    req();
+  }
+
+  /* ---------- 7. App installed event ---------- */
+  window.addEventListener('appinstalled', () => {
+    showToast('🎉 App instalado com sucesso!', 3000);
+    document.getElementById('pwaInstallBanner').classList.remove('show');
+  });
+
+})();
+</script>
+</body>
+</html>
